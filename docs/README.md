@@ -29,7 +29,7 @@ values in `environments/production/`:
 | Piece | Does |
 |---|---|
 | Argo CD, with ksops | Syncs the cluster from this repo, decrypting SOPS files |
-| Traefik | The ingress controller, serving Cloudflare's origin certificate, behind the load balancer Terraform creates: its Service names it with the `kubernetes.digitalocean.com/load-balancer-id` annotation, so the `api` record takes the address from Terraform |
+| Traefik | The ingress controller, serving Cloudflare's origin certificate as its default certificate, behind the load balancer Terraform creates. Terraform also creates Traefik's Service, of type LoadBalancer, which names the load balancer with the `kubernetes.digitalocean.com/load-balancer-id` annotation, so the `api` record takes the address from Terraform; the chart's own Service is off |
 | The database grant | A Job, run by Argo CD as `doadmin` on every sync, that grants `lume_owner` `CREATE` on the `lume` database; it changes nothing once granted |
 | Grafana Alloy | From Grafana's Kubernetes monitoring chart: the cluster's, the API's and the database's logs, metrics and traces to Grafana Cloud |
 
@@ -90,7 +90,7 @@ keys are only in CI and on your machine.
 |---|---|---|
 | The database users' passwords (`lume_owner`, `lume_app`) | Terraform, through DigitalOcean's API | A Kubernetes Secret Terraform writes |
 | The R2 keys for the files bucket | Terraform | A Kubernetes Secret Terraform writes |
-| Cloudflare's origin certificate | Terraform | A Kubernetes TLS Secret Terraform writes, which Traefik serves |
+| Cloudflare's origin certificate, for `lumeserve.com` and `*.lumeserve.com`, and its key | Terraform | A Kubernetes TLS Secret Terraform writes, which Traefik serves |
 | The Sentry DSN | Terraform, from the Sentry project | A Kubernetes Secret Terraform writes |
 | Grafana Cloud's tokens for Alloy | Terraform | A Kubernetes Secret Terraform writes |
 | The database's metrics credentials | Terraform, from DigitalOcean | Into `grafana-cloud`, for Alloy to read the database's metrics address |
