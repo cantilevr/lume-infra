@@ -51,3 +51,45 @@ resource "kubernetes_secret_v1" "db_admin" {
     PGSSLMODE  = "require"
   }
 }
+
+resource "kubernetes_secret_v1" "origin_cert" {
+  metadata {
+    name      = "origin-cert"
+    namespace = kubernetes_namespace_v1.traefik.metadata[0].name
+  }
+
+  type = "kubernetes.io/tls"
+
+  data = {
+    "tls.crt" = cloudflare_origin_ca_certificate.lume.certificate
+    "tls.key" = tls_private_key.origin.private_key_pem
+  }
+}
+
+resource "kubernetes_service_v1" "traefik" {
+  metadata {
+    name      = "traefik"
+    namespace = kubernetes_namespace_v1.traefik.metadata[0].name
+    annotations = {
+      "kubernetes.digitalocean.com/load-balancer-id"    = digitalocean_loadbalancer.lume.id
+      "service.beta.kubernetes.io/do-loadbalancer-name" = digitalocean_loadbalancer.lume.name
+    }
+  }
+
+  spec {
+    type = "LoadBalancer"
+    selector = {
+      "app.kubernetes.io/name"     = "traefik"
+      "app.kubernetes.io/instance" = "traefik-traefik"
+    }
+
+    port {
+      name        = "websecure"
+      port        = 443
+      target_port = "websecure"
+      protocol    = "TCP"
+    }
+  }
+
+  wait_for_load_balancer = false
+}

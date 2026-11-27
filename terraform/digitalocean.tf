@@ -60,3 +60,33 @@ resource "digitalocean_database_firewall" "lume" {
     value = digitalocean_kubernetes_cluster.lume.id
   }
 }
+
+resource "digitalocean_loadbalancer" "lume" {
+  name      = "lume-lb"
+  region    = local.region
+  vpc_uuid  = digitalocean_kubernetes_cluster.lume.vpc_uuid
+  size_unit = 1
+
+  forwarding_rule {
+    entry_port      = 443
+    entry_protocol  = "tcp"
+    target_port     = 443
+    target_protocol = "tcp"
+  }
+
+  lifecycle {
+    ignore_changes = [
+      forwarding_rule,
+      healthcheck,
+      sticky_sessions,
+      droplet_ids,
+      droplet_tag,
+      enable_proxy_protocol,
+      enable_backend_keepalive,
+      http_idle_timeout_seconds,
+      redirect_http_to_https,
+      disable_lets_encrypt_dns_records,
+      firewall,
+    ]
+  }
+}
