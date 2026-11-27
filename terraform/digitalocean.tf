@@ -76,6 +76,7 @@ resource "digitalocean_loadbalancer" "lume" {
 
   lifecycle {
     ignore_changes = [
+      name,
       forwarding_rule,
       healthcheck,
       sticky_sessions,
