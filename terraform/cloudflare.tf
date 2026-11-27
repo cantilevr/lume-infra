@@ -6,6 +6,8 @@ data "cloudflare_zone" "lume" {
   }
 }
 
+data "cloudflare_ip_ranges" "cloudflare" {}
+
 locals {
   zone_id = data.cloudflare_zone.lume.zone_id
 }
