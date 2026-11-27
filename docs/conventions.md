@@ -33,4 +33,5 @@ The tools, the rules CI enforces, and how a task here is checked. What every lum
 
 Most of what a task here builds can't be tested in CI. Each acceptance criterion is checked against
 production, which stands in for staging (doc-6), and the pull request describes the check: the command
-run and what it showed.
+run and what it showed. A check that needs the API stopped scales it to zero through a pull request,
+then back.
