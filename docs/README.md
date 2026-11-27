@@ -147,7 +147,7 @@ short-lived token from them. It authors:
 
 ## The database
 
-`lume-db` is DigitalOcean's managed Postgres 18, one `db-s-1vcpu-1gb` node in `fra1`, in the cluster's VPC.
+`lume-db` is DigitalOcean's managed Postgres 18, one `db-s-1vcpu-1gb` node in `ams3`, in the cluster's VPC.
 Terraform creates the `lume` database and its two users, `lume_owner` and `lume_app`, through
 DigitalOcean's API, and writes `doadmin`'s credentials into a Secret only the grant Job reads. Flyway, running as `lume_owner` when the API starts, creates the schemas and
 grants `lume_app` what `lume-api`'s `patterns/tenancy.md` says. The database accepts connections only

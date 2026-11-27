@@ -1,7 +1,7 @@
 provider "digitalocean" {}
 
 locals {
-  region = "fra1"
+  region = "ams3"
 }
 
 data "digitalocean_kubernetes_versions" "current" {
