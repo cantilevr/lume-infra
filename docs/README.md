@@ -29,7 +29,7 @@ values in `environments/production/`:
 | Piece | Does |
 |---|---|
 | Argo CD, with ksops | Syncs the cluster from this repo, decrypting SOPS files |
-| Traefik | The ingress controller, serving Cloudflare's origin certificate as its default certificate, behind the load balancer Terraform creates. Terraform also creates Traefik's Service, of type LoadBalancer, which names the load balancer with the `kubernetes.digitalocean.com/load-balancer-id` annotation, so the `api` record takes the address from Terraform; the chart's own Service is off |
+| Traefik | The ingress controller, serving Cloudflare's origin certificate as its default certificate, behind the load balancer Terraform creates. Terraform also creates Traefik's Service, of type LoadBalancer, which names the load balancer with the `kubernetes.digitalocean.com/load-balancer-id` annotation, so the `api` record takes the address from Terraform; the chart's own Service is off. The Service's `loadBalancerSourceRanges` are Cloudflare's IPv4 and IPv6 ranges, read by Terraform from Cloudflare, so the load balancer answers only Cloudflare and a change to the ranges shows in the next plan |
 | The database grant | A Job, run by Argo CD as `doadmin` on every sync, that grants `lume_owner` `CREATE` on the `lume` database; it changes nothing once granted |
 | Grafana Alloy | From Grafana's Kubernetes monitoring chart: the cluster's, the API's and the database's logs, metrics and traces to Grafana Cloud |
 

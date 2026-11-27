@@ -78,6 +78,10 @@ resource "kubernetes_service_v1" "traefik" {
 
   spec {
     type = "LoadBalancer"
+    load_balancer_source_ranges = concat(
+      data.cloudflare_ip_ranges.cloudflare.ipv4_cidrs,
+      data.cloudflare_ip_ranges.cloudflare.ipv6_cidrs,
+    )
     selector = {
       "app.kubernetes.io/name"     = "traefik"
       "app.kubernetes.io/instance" = "traefik-traefik"
