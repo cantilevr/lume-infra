@@ -1,0 +1,5 @@
+apiVersion: v2
+name: lume-apps
+description: Argo CD's applications, following main
+type: application
+version: 0.1.0

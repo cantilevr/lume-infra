@@ -1,0 +1,39 @@
+dex:
+  enabled: false
+
+notifications:
+  enabled: false
+
+configs:
+  cm:
+    kustomize.buildOptions: --enable-alpha-plugins --enable-exec
+  params:
+    server.insecure: true
+
+repoServer:
+  initContainers:
+    - name: install-ksops
+      image: viaductoss/ksops:v4.5.1
+      command: [/usr/local/bin/ksops, install, --with-kustomize, /custom-tools]
+      volumeMounts:
+        - name: custom-tools
+          mountPath: /custom-tools
+  volumes:
+    - name: custom-tools
+      emptyDir: {}
+    - name: sops-age
+      secret:
+        secretName: sops-age
+  volumeMounts:
+    - name: custom-tools
+      mountPath: /usr/local/bin/kustomize
+      subPath: kustomize
+    - name: custom-tools
+      mountPath: /usr/local/bin/ksops
+      subPath: ksops
+    - name: sops-age
+      mountPath: /sops-age
+      readOnly: true
+  env:
+    - name: SOPS_AGE_KEY_FILE
+      value: /sops-age/keys.txt
