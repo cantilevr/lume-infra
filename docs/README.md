@@ -127,7 +127,7 @@ The GitHub Actions secrets CI uses:
 | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | The state bucket |
 | `CLOUDFLARE_API_TOKEN` | For `lumeserve.com`: Zone Settings, DNS, SSL and Certificates (the origin certificate), all edit; for the account: Cloudflare Pages and Workers R2 Storage, edit |
 | `GRAFANA_CLOUD_TOKEN` | A Grafana Cloud access policy token that can manage the stack, its alert rules, contact points and synthetic checks, and create Alloy's tokens |
-| `SENTRY_AUTH_TOKEN` | A Sentry organisation token with `project:admin` and `org:read`, for the projects, their keys and rate limits |
+| `SENTRY_AUTH_TOKEN` | A Sentry user auth token with `project:admin` and `org:read`, for the projects, their keys and rate limits; an organisation token can't take `project:admin` |
 | `PACKAGES_READ_TOKEN` | The `read:packages` token, handed to Console's Pages build |
 | `LUME_BOT_APP_ID`, `LUME_BOT_PRIVATE_KEY` | `lume-bot`, for the pull request comments and the branch setting |
 
@@ -136,8 +136,9 @@ alerts that aren't urgent are emailed to is the GitHub Actions variable `ALERT_E
 
 ## The GitHub App
 
-`lume-bot`, a GitHub App of the `cantilevr` organisation, installed on every lume repo with contents
-and pull requests write. No branch is protected while the organisation is on GitHub's free plan,
+`lume-bot`, a GitHub App of the `cantilevr` organisation, installed on every lume repo with contents,
+pull requests and workflows write: GitHub refuses a push that changes `.github/workflows/` without
+the last, and landing fast-forwards branches that hold workflows. No branch is protected while the organisation is on GitHub's free plan,
 where private repositories can't have protection: CI runs on every pull request and you merge only
 when it passes. `lume-bot` pushes its commits straight to their branch.
 Every repo's CI has its id and key as `LUME_BOT_APP_ID` and `LUME_BOT_PRIVATE_KEY`, and makes a
