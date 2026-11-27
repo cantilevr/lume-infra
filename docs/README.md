@@ -14,6 +14,7 @@ System overview (doc-5); how a version moves from a task to production is in its
 | Path | Holds |
 |---|---|
 | `terraform/` | One root module: the DigitalOcean (cluster, database), Cloudflare (DNS, Pages, R2), Grafana Cloud and Sentry resources, and the Kubernetes Secrets Terraform writes. One file per provider's resources |
+| `terraform/resend.auto.tfvars` | Resend's DNS record values, copied from Resend's domain page; public, so committed |
 | `bootstrap/` | What is applied once, by hand, before Argo CD can take over: Argo CD itself, ksops, the root application, and the command that makes the age key's Secret from your copy of the key. The key itself is never committed |
 | `apps/` | Argo CD's applications, as a Helm chart, following `main`: the root, which manages itself and reads this folder, and one per chart, each pointing at its values in `environments/production/` |
 | `charts/<app>/` | A Helm chart per app: `lume-api` first, later `lume-cellar` |
@@ -162,6 +163,22 @@ passes them as environment variables, from:
 The chart's probes are the API's `/actuator/health/liveness` and `/actuator/health/readiness`, on the
 management port. A new setting goes into this table, and its value into `environments/production/`, in
 a `lume-infra` task the app's task depends on.
+
+## The zone
+
+`lumeserve.com`'s zone was made by hand (One-time steps); Terraform reads it and holds its settings and
+records.
+
+| Setting | Value |
+|---|---|
+| SSL | Full (strict): Cloudflare reaches the cluster over TLS and checks the origin certificate |
+| Always Use HTTPS | On |
+| Minimum TLS version | 1.2 |
+
+Resend's records, for sending as `no-reply@lumeserve.com`: CNAMEs on `send` and `rsend`, and a DKIM
+TXT on `resend._domainkey`, their values in `resend.auto.tfvars`; and a DMARC TXT on `_dmarc`,
+`p=none`, which only reports. None is proxied. If Resend's records change, copy the new values into
+`resend.auto.tfvars`.
 
 ## Files
 
