@@ -1,0 +1,9 @@
+name: report task status
+on:
+  pull_request:
+    types: [opened, ready_for_review, closed]
+permissions: {}
+jobs:
+  send:
+    uses: cantilevr/lume-backlog/.github/workflows/send-task-status.yml@main
+    secrets: inherit
