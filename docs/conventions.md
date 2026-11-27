@@ -26,7 +26,9 @@ The tools, the rules CI enforces, and how a task here is checked. What every lum
 
 - A pull request runs the rules above, commitlint on its commits and title, and `terraform plan`,
   posted as a comment.
-- A merge runs `terraform apply` on the branch it merged into (see the README).
+- Every push to `main` or to an integration branch runs `terraform apply` on that branch, whoever
+  pushed it: a merged pull request, `lume-bot`'s version commits, or landing (see the README). An
+  integration branch is any branch a task's pull request targets other than `main`.
 - Task status is reported to `lume-backlog` as in the other repos.
 
 ## Checking a task

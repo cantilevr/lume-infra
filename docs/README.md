@@ -14,7 +14,7 @@ System overview (doc-5); how a version moves from a task to production is in its
 | Path | Holds |
 |---|---|
 | `terraform/` | One root module: the DigitalOcean (cluster, database), Cloudflare (DNS, Pages, R2), Grafana Cloud and Sentry resources, and the Kubernetes Secrets Terraform writes. One file per provider's resources |
-| `bootstrap/` | What is applied once, by hand, before Argo CD can take over: Argo CD itself, ksops, the age key's Secret, and the root application |
+| `bootstrap/` | What is applied once, by hand, before Argo CD can take over: Argo CD itself, ksops, the root application, and the command that makes the age key's Secret from your copy of the key. The key itself is never committed |
 | `apps/` | Argo CD's applications, as a Helm chart: the root, which manages itself and reads this folder, and one per chart, each pointing at its values in `environments/production/` |
 | `apps/values.yaml` | `revision`: the branch every application follows (see Which branch production follows) |
 | `charts/<app>/` | A Helm chart per app: `lume-api` first, later `lume-cellar` |
@@ -52,22 +52,36 @@ flowchart LR
 
 ## Which branch production follows
 
-Two settings, changed together by a pull request: `revision` in `apps/values.yaml`, which Argo CD's
+Two settings, changed together: `revision` in `apps/values.yaml`, which Argo CD's
 applications follow, and `console_production_branch` in `terraform/pages.tf`'s variables, Console's
-Pages production branch. Starting a milestone sets both to its integration branch; landing sets both
-back to `main` (doc-6).
+Pages production branch. Starting a milestone sets both to its integration branch, in a pull request
+you merge; landing sets both back to `main`, committed by `lume-bot` (doc-6).
 
 ## One-time steps, by hand
 
 These are yours: an agent never runs them.
 
+Accounts and keys, before any task:
+
+- `lumeserve.com`'s nameservers pointed to Cloudflare.
+- Resend's domain and an API key; the Sentry organisation, EU region; the Grafana Cloud stack, EU
+  region; Grafana IRM on your phone; the Renovate app on the organisation.
+- `lume-bot` (see The GitHub App); `lume-backlog`'s Actions access set to "Accessible from
+  repositories in the `cantilevr` organization", so its reusable workflow can be called.
+- A `read:packages` token, in the CI secrets of `lume-api`, `lume-console`, `lume-cli`, `lume-tokens`,
+  `lume-designs` and this repo, and in your `.npmrc`.
+
+Then, in order, as the tasks that need them come up:
+
 1. Turn R2 on in Cloudflare, create the state bucket `lume-terraform-state` and an R2 token for it.
 2. Put the providers' tokens in the repo's GitHub Actions secrets (see Credentials).
-3. Run the first `terraform apply` from your machine: it creates the cluster.
+3. Run the first `terraform apply` from your machine, from the branch of the task that adds the
+   cluster, before it merges: it creates the cluster CI then manages.
 4. Generate the age key; keep its private half in your password manager; put its public half in
    `.sops.yaml`.
 5. Encrypt the hand-made secrets into each app's `secrets.sops.yaml` (see Secrets).
-6. Apply `bootstrap/` with `kubectl`: Argo CD, ksops, the age key's Secret and the root application.
+6. Apply `bootstrap/` with `kubectl`: Argo CD, ksops, the age key's Secret, `lume-infra-repo` from
+   `lume-bot`'s key, and the root application.
    From then on Argo CD and CI do the rest.
 
 ## Terraform's state
@@ -85,6 +99,7 @@ keys are only in CI and on your machine.
 | Cloudflare's origin certificate | Terraform | A Kubernetes TLS Secret Terraform writes, which Traefik serves |
 | The Sentry DSN | Terraform, from the Sentry project | A Kubernetes Secret Terraform writes |
 | Grafana Cloud's tokens for Alloy | Terraform | A Kubernetes Secret Terraform writes |
+| The database's metrics credentials | Terraform, from DigitalOcean | Into `grafana-cloud`, for Alloy to read the database's metrics address |
 | The Resend API key | You, in Resend | `secrets.sops.yaml` |
 | The admin API key's hash | You: the key goes in your shell's `LUME_API_KEY`; its SHA-256, in lowercase hex, here | `secrets.sops.yaml` |
 | The pull secret for GitHub's container registry | You: a token with `read:packages` | `secrets.sops.yaml` |
@@ -92,25 +107,39 @@ keys are only in CI and on your machine.
 
 A secret Terraform writes never appears in this repo; a hand-made one appears only encrypted.
 
+Terraform creates the `lume`, `traefik` and `monitoring` namespaces, before the Secrets it writes into
+them; `bootstrap/` creates `argocd`.
+
+| Namespace | Holds | Secrets |
+|---|---|---|
+| `lume` | `lume-api`, and the grant Job | `lume-api-terraform` (database users, R2 keys, Sentry DSN), `lume-api-sops` (Resend key, admin key's hash), `lume-db-admin` (`doadmin`, for the Job only), `ghcr-pull` |
+| `traefik` | Traefik | `origin-cert` |
+| `monitoring` | Alloy | `grafana-cloud` (with the database's metrics credentials) |
+| `argocd` | Argo CD, with ksops | `sops-age`; `lume-infra-repo`, the repository credential: `lume-bot`'s App id, installation id and key, so Argo CD can read this private repo |
+
 ## Credentials
 
 The GitHub Actions secrets CI uses:
 
 | Secret | For |
 |---|---|
-| `DIGITALOCEAN_TOKEN` | DigitalOcean's resources |
+| `DIGITALOCEAN_TOKEN` | DigitalOcean's resources: read and write on Kubernetes, databases, load balancers |
 | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | The state bucket |
-| `CLOUDFLARE_API_TOKEN` | The zone, Pages and R2 |
-| `GRAFANA_CLOUD_TOKEN` | Grafana's stack, alerts and contact points |
-| `SENTRY_AUTH_TOKEN` | Sentry's projects |
+| `CLOUDFLARE_API_TOKEN` | For `lumeserve.com`: Zone Settings, DNS, SSL and Certificates (the origin certificate), all edit; for the account: Cloudflare Pages and Workers R2 Storage, edit |
+| `GRAFANA_CLOUD_TOKEN` | A Grafana Cloud access policy token that can manage the stack, its alert rules, contact points and synthetic checks, and create Alloy's tokens |
+| `SENTRY_AUTH_TOKEN` | A Sentry organisation token with `project:admin` and `org:read`, for the projects, their keys and rate limits |
+| `PACKAGES_READ_TOKEN` | The `read:packages` token, handed to Console's Pages build |
 | `LUME_BOT_APP_ID`, `LUME_BOT_PRIVATE_KEY` | `lume-bot`, for the pull request comments and the branch setting |
 
-Terraform reads the cluster's credentials from DigitalOcean, so CI holds no kubeconfig.
+Terraform reads the cluster's credentials from DigitalOcean, so CI holds no kubeconfig. The address
+alerts that aren't urgent are emailed to is the GitHub Actions variable `ALERT_EMAIL`, which you set.
 
 ## The GitHub App
 
 `lume-bot`, a GitHub App of the `cantilevr` organisation, installed on every lume repo with contents
-and pull requests write. It's allowed past branch protection, so it can push without a pull request.
+and pull requests write. No branch is protected while the organisation is on GitHub's free plan,
+where private repositories can't have protection: CI runs on every pull request and you merge only
+when it passes. `lume-bot` pushes its commits straight to their branch.
 Every repo's CI has its id and key as `LUME_BOT_APP_ID` and `LUME_BOT_PRIVATE_KEY`, and makes a
 short-lived token from them. It authors:
 
@@ -134,7 +163,7 @@ passes them as environment variables, from:
 
 | From | Settings |
 |---|---|
-| `values.yaml` | `lume.email.sender`, `lume.email.from`, `lume.web.sign-in-url`, `lume.files.bucket`, `lume.files.endpoint`, `lume.files.public-base-url`, `sentry.environment`, `management.otlp.tracing.endpoint`, `spring.datasource.url` |
+| `values.yaml` | `lume.email.sender`, `lume.email.from`, `lume.web.sign-in-url`, `lume.web.allowed-origin`, `lume.web.cookie-domain`, `lume.files.bucket`, `lume.files.endpoint`, `lume.files.public-base-url`, `sentry.environment`, `management.otlp.tracing.endpoint`, `spring.datasource.url` |
 | Terraform's Secret | `spring.datasource.username`, `spring.datasource.password`, `spring.flyway.user`, `spring.flyway.password`, `lume.files.access-key-id`, `lume.files.secret-access-key`, `sentry.dsn` |
 | `secrets.sops.yaml` | `lume.email.resend-api-key`, `lume.admin.api-key-hash` |
 
