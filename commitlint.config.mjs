@@ -1,4 +1,3 @@
-// The same configuration is copied into every lume repo (doc-7, Commits).
 export default {
   defaultIgnores: false,
   parserPreset: {

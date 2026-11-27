@@ -8,7 +8,7 @@ if [ $# -gt 0 ]; then
   files=("$@")
 else
   files=()
-  while IFS= read -r f; do files+=("$f"); done < <(git ls-files --cached --others --exclude-standard -- '*secrets.sops.yaml' ':!scripts/testdata/**')
+  while IFS= read -r f; do files+=("$f"); done < <(git ls-files --cached --others --exclude-standard -- '*secrets.sops.yaml')
 fi
 
 failed=0

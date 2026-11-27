@@ -1,7 +1,6 @@
 terraform {
   required_version = "~> 1.17"
 
-  # Credentials come from AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY: the R2 token's keys.
   backend "s3" {
     bucket = "lume-terraform-state"
     key    = "terraform.tfstate"

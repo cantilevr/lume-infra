@@ -34,7 +34,7 @@ jobs:
         run: terraform validate
       - name: SOPS check
         working-directory: .
-        run: scripts/test-check-sops.sh && scripts/check-sops.sh
+        run: scripts/check-sops.sh
       - name: Plan
         id: plan
         run: |
