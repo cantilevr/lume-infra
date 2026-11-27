@@ -45,11 +45,19 @@ resource "digitalocean_database_db" "lume" {
 resource "digitalocean_database_user" "owner" {
   cluster_id = digitalocean_database_cluster.lume.id
   name       = "lume_owner"
+
+  lifecycle {
+    ignore_changes = [settings]
+  }
 }
 
 resource "digitalocean_database_user" "app" {
   cluster_id = digitalocean_database_cluster.lume.id
   name       = "lume_app"
+
+  lifecycle {
+    ignore_changes = [settings]
+  }
 }
 
 resource "digitalocean_database_firewall" "lume" {
