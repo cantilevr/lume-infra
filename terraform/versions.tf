@@ -7,7 +7,7 @@ terraform {
     key    = "terraform.tfstate"
     region = "auto"
     endpoints = {
-      s3 = "https://eb8ff1aa6ee6b3d8f491b09af22e8f6c.r2.cloudflarestorage.com"
+      s3 = "https://eb8ff1aa6ee6b3d8f491b09af22e8f6c.eu.r2.cloudflarestorage.com"
     }
     use_path_style              = true
     use_lockfile                = true
