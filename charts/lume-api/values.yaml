@@ -1,0 +1,16 @@
+image:
+  repository: ghcr.io/cantilevr/lume-api
+  tag: ""
+
+host: api.lumeserve.com
+
+# Spring properties by their names in lume-api's docs/configuration.md; the chart turns each into
+# Spring's environment variable.
+config: {}
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 768Mi
+  limits:
+    memory: 768Mi

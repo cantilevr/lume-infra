@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: lume-api
+  labels:
+    {{- include "lume-api.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "lume-api.selector" . | nindent 4 }}
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

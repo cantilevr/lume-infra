@@ -29,3 +29,9 @@ jobs:
             --version "$(yq .traefik.version apps/values.yaml)" \
             --namespace traefik \
             -f environments/production/traefik/values.yaml > /dev/null
+      - name: Lint lume-api with production's values
+        run: helm lint charts/lume-api -f environments/production/lume-api/values.yaml
+      - name: Render lume-api with production's values
+        run: |
+          helm template lume-api charts/lume-api --namespace lume \
+            -f environments/production/lume-api/values.yaml > /dev/null

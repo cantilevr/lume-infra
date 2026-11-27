@@ -15,7 +15,7 @@ System overview (doc-5); how a version moves from a task to production is in its
 |---|---|
 | `terraform/` | One root module: the DigitalOcean (cluster, database), Cloudflare (DNS, Pages, R2), Grafana Cloud and Sentry resources, and the Kubernetes Secrets Terraform writes. One file per provider's resources |
 | `terraform/resend.auto.tfvars` | Resend's DNS record values, copied from Resend's domain page; public, so committed |
-| `bootstrap/` | What is run once, by hand, before Argo CD can take over: `apply.sh` installs Argo CD with ksops from the same chart and values as its application, makes the age key's Secret from your copy of the key, applies the repository credential and the root application; `make-repo-secret.sh` writes the repository credential, encrypted. The age key itself is never committed |
+| `bootstrap/` | What is run once, by hand, before Argo CD can take over: `apply.sh` installs Argo CD with ksops from the same chart and values as its application, makes the age key's Secret from your copy of the key, applies the repository credential and the root application; `make-repo-secret.sh` writes the repository credential, encrypted; `make-api-secrets.sh` writes `lume-api`'s hand-made secrets, encrypted. The age key itself is never committed |
 | `apps/` | Argo CD's applications, as a Helm chart, following `main`: the root, `lume-root`, which manages itself and reads this folder, and one per chart. Each has two sources: the chart, with its values in `environments/production/<app>/`, and that folder, built by kustomize with ksops |
 | `charts/<app>/` | A Helm chart per app: `lume-api` first, later `lume-cellar` |
 | `environments/production/<app>/values.yaml` | The app's version (its image tag), its configuration, and nothing secret |
@@ -30,7 +30,7 @@ values in `environments/production/`:
 |---|---|
 | Argo CD, with ksops | Syncs the cluster from this repo, decrypting SOPS files |
 | Traefik | The ingress controller, serving Cloudflare's origin certificate as its default certificate, behind the load balancer Terraform creates. Terraform also creates Traefik's Service, of type LoadBalancer, which names the load balancer with the `kubernetes.digitalocean.com/load-balancer-id` annotation, so the `api` record takes the address from Terraform; the chart's own Service is off. Terraform ignores the `service.beta.kubernetes.io/do-loadbalancer-type` annotation, which DigitalOcean's cloud controller adds. The Service's `loadBalancerSourceRanges` are Cloudflare's IPv4 and IPv6 ranges, read by Terraform from Cloudflare, so the load balancer answers only Cloudflare and a change to the ranges shows in the next plan |
-| The database grant | A Job, run by Argo CD as `doadmin` on every sync, that grants `lume_owner` `CREATE` on the `lume` database; it changes nothing once granted |
+| The database grant | A Job in `lume-api`'s chart, an Argo CD PreSync hook, so it runs as `doadmin` on every sync of `lume-api` before its pods change; it grants `lume_owner` `CREATE` on the `lume` database, and changes nothing once granted |
 | Grafana Alloy | From Grafana's Kubernetes monitoring chart: the cluster's, the API's and the database's logs, metrics and traces to Grafana Cloud |
 
 ## How a change reaches production
@@ -71,7 +71,9 @@ Then, in order, as the tasks that need them come up:
 2. Put the providers' tokens in the repo's GitHub Actions secrets (see Credentials).
 3. Generate the age key; keep its private half in your password manager; put its public half in
    `.sops.yaml`.
-4. Encrypt the hand-made secrets into each app's `secrets.sops.yaml` (see Secrets).
+4. Encrypt the hand-made secrets into each app's `secrets.sops.yaml` (see Secrets). For `lume-api`,
+   run `bootstrap/make-api-secrets.sh <your GitHub user>` with `RESEND_API_KEY`, `LUME_API_KEY` and
+   `GHCR_TOKEN` (`read:packages`) set, and commit the file it writes.
 5. Run `bootstrap/make-repo-secret.sh` with `lume-bot`'s App id, installation id and key file, and
    commit the `environments/production/argo-cd/secrets.sops.yaml` it writes. Once that is on `main`,
    run `bootstrap/apply.sh` with your copy of the age key: Argo CD, ksops, the age key's Secret,
@@ -156,7 +158,10 @@ from the cluster.
 ## lume-api's configuration
 
 Every setting, with its production value, is in `lume-api`'s `docs/configuration.md`. The chart
-passes them as environment variables, from:
+passes them as environment variables, from the sources below. `values.yaml`'s `config` names each one
+as configuration.md does, and the chart turns the name into Spring's environment variable: upper
+case, `.` to `_`, `-` dropped, so `lume.web.sign-in-url` is `LUME_WEB_SIGNINURL`. The Secrets hold
+the variables already named that way, such as `LUME_ADMIN_APIKEYHASH`.
 
 | From | Settings |
 |---|---|
@@ -165,7 +170,10 @@ passes them as environment variables, from:
 | `secrets.sops.yaml` | `lume.email.resend-api-key`, `lume.admin.api-key-hash` |
 
 The chart's probes are the API's `/actuator/health/liveness` and `/actuator/health/readiness`, on the
-management port. A new setting goes into this table, and its value into `environments/production/`, in
+management port, 8081, which the Ingress never routes. The Ingress sends `api.lumeserve.com` to port
+8080, on Traefik's `websecure` entrypoint with the origin certificate. The pod asks for 250m of CPU
+and 768Mi, with 768Mi as its memory limit and the JVM's heap at 75% of it; one replica, replaced
+without dropping to none. A new setting goes into this table, and its value into `environments/production/`, in
 a `lume-infra` task the app's task depends on.
 
 ## The zone
