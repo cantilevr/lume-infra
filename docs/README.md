@@ -76,7 +76,7 @@ Then, in order, as the tasks that need them come up:
 
 ## Terraform's state
 
-In the R2 bucket `lume-terraform-state`, through Terraform's S3 backend, with S3's lock file
+In the R2 bucket `lume-terraform-state`, in R2's EU jurisdiction (its S3 address has `.eu.`), through Terraform's S3 backend, with S3's lock file
 (`use_lockfile`). The state holds the secrets Terraform generates, so the bucket is private and its
 keys are only in CI and on your machine.
 
