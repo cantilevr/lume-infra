@@ -1,6 +1,5 @@
 provider "cloudflare" {}
 
-# The zone was made by hand when lumeserve.com's nameservers moved to Cloudflare; Terraform reads it.
 data "cloudflare_zone" "lume" {
   filter = {
     name = "lumeserve.com"
@@ -28,8 +27,6 @@ resource "cloudflare_zone_setting" "min_tls_version" {
   setting_id = "min_tls_version"
   value      = "1.2"
 }
-
-# Resend's records, sending as no-reply@lumeserve.com. Their values are in resend.auto.tfvars.
 
 resource "cloudflare_dns_record" "resend_send" {
   zone_id = local.zone_id
