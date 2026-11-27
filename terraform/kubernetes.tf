@@ -71,8 +71,7 @@ resource "kubernetes_service_v1" "traefik" {
     name      = "traefik"
     namespace = kubernetes_namespace_v1.traefik.metadata[0].name
     annotations = {
-      "kubernetes.digitalocean.com/load-balancer-id"    = digitalocean_loadbalancer.lume.id
-      "service.beta.kubernetes.io/do-loadbalancer-name" = digitalocean_loadbalancer.lume.name
+      "kubernetes.digitalocean.com/load-balancer-id" = digitalocean_loadbalancer.lume.id
     }
   }
 
