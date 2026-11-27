@@ -26,6 +26,8 @@ The tools, the rules CI enforces, and how a task here is checked. What every lum
 
 - A pull request runs the rules above, commitlint on its commits and title, and `terraform plan`
   against production's state, posted as a comment.
+- The `charts` workflow lints and renders `apps/`, and renders each upstream chart with its production
+  values.
 - Only a push to `main` runs `terraform apply`, whoever pushed it: your fast-forward of the integration
   branch, landing, or a pull request into `main` (see the README).
 - Task status is reported to `lume-backlog` as in the other repos.

@@ -15,11 +15,12 @@ System overview (doc-5); how a version moves from a task to production is in its
 |---|---|
 | `terraform/` | One root module: the DigitalOcean (cluster, database), Cloudflare (DNS, Pages, R2), Grafana Cloud and Sentry resources, and the Kubernetes Secrets Terraform writes. One file per provider's resources |
 | `terraform/resend.auto.tfvars` | Resend's DNS record values, copied from Resend's domain page; public, so committed |
-| `bootstrap/` | What is applied once, by hand, before Argo CD can take over: Argo CD itself, ksops, the root application, and the command that makes the age key's Secret from your copy of the key. The key itself is never committed |
-| `apps/` | Argo CD's applications, as a Helm chart, following `main`: the root, which manages itself and reads this folder, and one per chart, each pointing at its values in `environments/production/` |
+| `bootstrap/` | What is run once, by hand, before Argo CD can take over: `apply.sh` installs Argo CD with ksops from the same chart and values as its application, makes the age key's Secret from your copy of the key, applies the repository credential and the root application; `make-repo-secret.sh` writes the repository credential, encrypted. The age key itself is never committed |
+| `apps/` | Argo CD's applications, as a Helm chart, following `main`: the root, `lume-root`, which manages itself and reads this folder, and one per chart. Each has two sources: the chart, with its values in `environments/production/<app>/`, and that folder, built by kustomize with ksops |
 | `charts/<app>/` | A Helm chart per app: `lume-api` first, later `lume-cellar` |
 | `environments/production/<app>/values.yaml` | The app's version (its image tag), its configuration, and nothing secret |
-| `environments/production/<app>/secrets.sops.yaml` | The app's hand-made secrets, encrypted with SOPS |
+| `environments/production/<app>/secrets.sops.yaml` | The app's hand-made secrets, as Kubernetes Secrets encrypted with SOPS |
+| `environments/production/<app>/kustomization.yaml`, `secret-generator.yaml` | The ksops generator that decrypts `secrets.sops.yaml` when Argo CD syncs |
 | `.sops.yaml` | The age public key every secret is encrypted to |
 
 Platform pieces the cluster runs, each an application in `apps/` from its upstream chart, with its
@@ -71,8 +72,10 @@ Then, in order, as the tasks that need them come up:
 3. Generate the age key; keep its private half in your password manager; put its public half in
    `.sops.yaml`.
 4. Encrypt the hand-made secrets into each app's `secrets.sops.yaml` (see Secrets).
-5. Apply `bootstrap/` with `kubectl`: Argo CD, ksops, the age key's Secret, `lume-infra-repo` from
-   `lume-bot`'s key, and the root application.
+5. Run `bootstrap/make-repo-secret.sh` with `lume-bot`'s App id, installation id and key file, and
+   commit the `environments/production/argo-cd/secrets.sops.yaml` it writes. Once that is on `main`,
+   run `bootstrap/apply.sh` with your copy of the age key: Argo CD, ksops, the age key's Secret,
+   `lume-infra-repo` and the root application. It needs `kubectl`, `helm`, `sops` and `yq`.
    From then on Argo CD and CI do the rest.
 
 ## Terraform's state
@@ -94,7 +97,8 @@ keys are only in CI and on your machine.
 | The Resend API key | You, in Resend | `secrets.sops.yaml` |
 | The admin API key's hash | You: the key goes in your shell's `LUME_API_KEY`; its SHA-256, in lowercase hex, here | `secrets.sops.yaml` |
 | The pull secret for GitHub's container registry | You: a token with `read:packages` | `secrets.sops.yaml` |
-| The age private key | You | Once, by hand, in `bootstrap/` |
+| The age private key | You | Once, by hand, by `bootstrap/apply.sh` |
+| `lume-bot`'s key, as the repository credential | You, through `bootstrap/make-repo-secret.sh` | `secrets.sops.yaml`, applied by hand once, then by Argo CD |
 
 A secret Terraform writes never appears in this repo; a hand-made one appears only encrypted.
 
@@ -106,7 +110,7 @@ them; `bootstrap/` creates `argocd`.
 | `lume` | `lume-api`, and the grant Job | `lume-api-terraform` (database users, R2 keys, Sentry DSN), `lume-api-sops` (Resend key, admin key's hash), `lume-db-admin` (`doadmin`, for the Job only), `ghcr-pull` |
 | `traefik` | Traefik | `origin-cert` |
 | `monitoring` | Alloy | `grafana-cloud` (with the database's metrics credentials) |
-| `argocd` | Argo CD, with ksops | `sops-age`; `lume-infra-repo`, the repository credential: `lume-bot`'s App id, installation id and key, so Argo CD can read this private repo |
+| `argocd` | Argo CD, with ksops | `sops-age`; `lume-infra-repo`, the repository credential: `lume-bot`'s App id, installation id and key, so Argo CD can read this private repo, in `environments/production/argo-cd/secrets.sops.yaml` |
 
 ## Credentials
 

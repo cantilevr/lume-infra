@@ -1,0 +1,28 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: argo-cd
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    - repoURL: {{ .Values.argoCd.repoURL }}
+      chart: {{ .Values.argoCd.chart }}
+      targetRevision: {{ .Values.argoCd.version }}
+      helm:
+        releaseName: argocd
+        valueFiles:
+          - $values/environments/production/argo-cd/values.yaml
+    - repoURL: {{ .Values.repoURL }}
+      targetRevision: {{ .Values.targetRevision }}
+      ref: values
+      path: environments/production/argo-cd
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
