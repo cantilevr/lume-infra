@@ -7,6 +7,7 @@ notifications:
 configs:
   cm:
     kustomize.buildOptions: --enable-alpha-plugins --enable-exec
+    timeout.reconciliation: 180s
   params:
     server.insecure: true
 
