@@ -1,0 +1,101 @@
+name: terraform
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+env:
+  TF_IN_AUTOMATION: "1"
+  TF_INPUT: "0"
+  AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+  AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+defaults:
+  run:
+    working-directory: terraform
+jobs:
+  plan:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: terraform-plan-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.17.2
+          terraform_wrapper: false
+      - name: Format
+        run: terraform fmt -check -recursive
+      - name: Init
+        run: terraform init
+      - name: Validate
+        run: terraform validate
+      - name: SOPS check
+        working-directory: .
+        run: scripts/test-check-sops.sh && scripts/check-sops.sh
+      - name: Plan
+        id: plan
+        run: |
+          set +e
+          terraform plan -no-color -lock-timeout=5m > plan.txt 2>&1
+          echo "exitcode=$?" >> "$GITHUB_OUTPUT"
+          cat plan.txt
+      - uses: actions/create-github-app-token@v3
+        id: token
+        with:
+          app-id: ${{ secrets.LUME_BOT_APP_ID }}
+          private-key: ${{ secrets.LUME_BOT_PRIVATE_KEY }}
+          permission-pull-requests: write
+      - name: Comment the plan
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          RESULT: ${{ steps.plan.outputs.exitcode == '0' && 'Plan' || 'Plan failed' }}
+        run: |
+          marker='<!-- terraform-plan -->'
+          {
+            echo "$marker"
+            echo "### Terraform: $RESULT at ${SHA:0:7}"
+            echo
+            echo '```'
+            # A comment holds at most 65536 characters.
+            if [ "$(wc -c < plan.txt)" -gt 60000 ]; then
+              tail -c 60000 plan.txt
+              echo '```'
+              echo
+              echo "Cut to the last 60000 characters; the full plan is in the run's log."
+            else
+              cat plan.txt
+              echo '```'
+            fi
+          } > comment.md
+          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
+            --jq "map(select(.body | startswith(\"$marker\"))) | .[0].id // empty" | head -n1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@comment.md > /dev/null
+          else
+            gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@comment.md > /dev/null
+          fi
+      - name: Fail on a failed plan
+        if: steps.plan.outputs.exitcode != '0'
+        run: exit 1
+
+  apply:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: terraform-apply
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.17.2
+          terraform_wrapper: false
+      - name: Init
+        run: terraform init
+      - name: Apply
+        run: terraform apply -auto-approve -lock-timeout=5m

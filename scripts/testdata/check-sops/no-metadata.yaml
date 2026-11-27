@@ -1,0 +1,2 @@
+stringData:
+  resend-api-key: ENC[AES256_GCM,data:c2VjcmV0,iv:cccc,tag:dddd,type:str]

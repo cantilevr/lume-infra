@@ -1,0 +1,15 @@
+apiVersion: ENC[AES256_GCM,data:xKw=,iv:aaaa,tag:bbbb,type:str]
+stringData:
+  resend-api-key: ENC[AES256_GCM,data:c2VjcmV0,iv:cccc,tag:dddd,type:str]
+  hosts:
+    - ENC[AES256_GCM,data:aG9zdA==,iv:eeee,tag:ffff,type:str]
+  port: 5432
+sops:
+  age:
+    - recipient: age1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq
+      enc: |
+        -----BEGIN AGE ENCRYPTED FILE-----
+        -----END AGE ENCRYPTED FILE-----
+  lastmodified: "2026-11-27T00:00:00Z"
+  mac: ENC[AES256_GCM,data:bWFj,iv:gggg,tag:hhhh,type:str]
+  version: 3.10.2
