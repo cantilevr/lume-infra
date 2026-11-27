@@ -1,6 +1,17 @@
 terraform {
   required_version = "~> 1.17"
 
+  required_providers {
+    digitalocean = {
+      source  = "digitalocean/digitalocean"
+      version = "~> 2.109"
+    }
+    kubernetes = {
+      source  = "hashicorp/kubernetes"
+      version = "~> 3.5"
+    }
+  }
+
   backend "s3" {
     bucket = "lume-terraform-state"
     key    = "terraform.tfstate"
