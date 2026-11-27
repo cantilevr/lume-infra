@@ -1,0 +1,13 @@
+name: renovate config
+on:
+  pull_request:
+    paths: [renovate.json]
+  push:
+    branches: [main]
+    paths: [renovate.json]
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npx --yes --package renovate@44.234.1 renovate-config-validator --strict renovate.json

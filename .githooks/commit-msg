@@ -1,0 +1,2 @@
+#!/usr/bin/env bash
+exec npx --yes --package @commitlint/cli@21.2.4 commitlint --edit "$1"
