@@ -97,7 +97,6 @@ resource "kubernetes_service_v1" "traefik" {
 
   wait_for_load_balancer = false
 
-  # DigitalOcean's cloud controller adds this annotation to the Service.
   lifecycle {
     ignore_changes = [metadata[0].annotations["service.beta.kubernetes.io/do-loadbalancer-type"]]
   }
