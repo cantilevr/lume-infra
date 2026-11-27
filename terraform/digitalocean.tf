@@ -2,6 +2,8 @@ provider "digitalocean" {}
 
 locals {
   region = "ams3"
+
+  load_balancer_name = "lume-lb"
 }
 
 data "digitalocean_kubernetes_versions" "current" {
@@ -45,11 +47,19 @@ resource "digitalocean_database_db" "lume" {
 resource "digitalocean_database_user" "owner" {
   cluster_id = digitalocean_database_cluster.lume.id
   name       = "lume_owner"
+
+  lifecycle {
+    ignore_changes = [settings]
+  }
 }
 
 resource "digitalocean_database_user" "app" {
   cluster_id = digitalocean_database_cluster.lume.id
   name       = "lume_app"
+
+  lifecycle {
+    ignore_changes = [settings]
+  }
 }
 
 resource "digitalocean_database_firewall" "lume" {
@@ -62,7 +72,7 @@ resource "digitalocean_database_firewall" "lume" {
 }
 
 resource "digitalocean_loadbalancer" "lume" {
-  name      = "lume-lb"
+  name      = local.load_balancer_name
   region    = local.region
   vpc_uuid  = digitalocean_kubernetes_cluster.lume.vpc_uuid
   size_unit = 1
