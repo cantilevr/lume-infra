@@ -86,7 +86,7 @@ resource "tls_cert_request" "origin" {
 
 resource "cloudflare_origin_ca_certificate" "lume" {
   csr                = tls_cert_request.origin.cert_request_pem
-  hostnames          = ["lumeserve.com", "*.lumeserve.com"]
+  hostnames          = ["*.lumeserve.com", "lumeserve.com"]
   request_type       = "origin-rsa"
   requested_validity = 5475
 }
