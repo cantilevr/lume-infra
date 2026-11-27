@@ -24,16 +24,15 @@ The tools, the rules CI enforces, and how a task here is checked. What every lum
 
 ## CI
 
-- A pull request runs the rules above, commitlint on its commits and title, and `terraform plan`,
-  posted as a comment.
-- Every push to `main` or to an integration branch runs `terraform apply` on that branch, whoever
-  pushed it: a merged pull request, `lume-bot`'s version commits, or landing (see the README). An
-  integration branch is any branch a task's pull request targets other than `main`.
+- A pull request runs the rules above, commitlint on its commits and title, and `terraform plan`
+  against production's state, posted as a comment.
+- Only a push to `main` runs `terraform apply`, whoever pushed it: your fast-forward of the integration
+  branch, landing, or a pull request into `main` (see the README).
 - Task status is reported to `lume-backlog` as in the other repos.
 
 ## Checking a task
 
-Most of what a task here builds can't be tested in CI. Each acceptance criterion is checked against
-production, which stands in for staging (doc-6), and the pull request describes the check: the command
-run and what it showed. A check that needs the API stopped scales it to zero through a pull request,
-then back.
+Most of what a task here builds can't be tested in CI. Each acceptance criterion is shown by what CI
+renders (the plan, `helm template`), and the pull request describes the check to run in production once
+the integration branch reaches `main`: the command, and what it should show. A check that needs the API
+stopped scales it to zero through a pull request, then back.

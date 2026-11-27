@@ -15,8 +15,7 @@ System overview (doc-5); how a version moves from a task to production is in its
 |---|---|
 | `terraform/` | One root module: the DigitalOcean (cluster, database), Cloudflare (DNS, Pages, R2), Grafana Cloud and Sentry resources, and the Kubernetes Secrets Terraform writes. One file per provider's resources |
 | `bootstrap/` | What is applied once, by hand, before Argo CD can take over: Argo CD itself, ksops, the root application, and the command that makes the age key's Secret from your copy of the key. The key itself is never committed |
-| `apps/` | Argo CD's applications, as a Helm chart: the root, which manages itself and reads this folder, and one per chart, each pointing at its values in `environments/production/` |
-| `apps/values.yaml` | `revision`: the branch every application follows (see Which branch production follows) |
+| `apps/` | Argo CD's applications, as a Helm chart, following `main`: the root, which manages itself and reads this folder, and one per chart, each pointing at its values in `environments/production/` |
 | `charts/<app>/` | A Helm chart per app: `lume-api` first, later `lume-cellar` |
 | `environments/production/<app>/values.yaml` | The app's version (its image tag), its configuration, and nothing secret |
 | `environments/production/<app>/secrets.sops.yaml` | The app's hand-made secrets, encrypted with SOPS |
@@ -37,25 +36,18 @@ values in `environments/production/`:
 ```mermaid
 flowchart LR
   pr[Pull request] -->|CI: terraform plan, helm lint| review[Review]
-  review -->|merge| branch[Integration branch, or main]
-  branch -->|CI: terraform apply| providers[DigitalOcean, Cloudflare, Grafana, Sentry]
-  branch -->|Argo CD syncs| cluster[Cluster]
+  review -->|merge| int[Integration branch]
+  int -->|you fast-forward| main[main]
+  main -->|CI: terraform apply| providers[DigitalOcean, Cloudflare, Grafana, Sentry]
+  main -->|Argo CD syncs| cluster[Cluster]
 ```
 
-- A pull request shows Terraform's plan as a comment, and lints the charts.
-- Merging applies the plan, from CI. Outside a milestone that's a merge into `main`; during one, into
-  the milestone's integration branch, since production stands in for staging (doc-6).
-- Argo CD follows the branch doc-6 names: the running milestone's integration branch, or `main`.
+- A pull request shows Terraform's plan against production as a comment, and lints the charts.
+- Production is `main` (doc-6, Until staging exists). A merge into the integration branch changes
+  nothing in production; a push to `main` applies the plan, from CI, and Argo CD syncs from `main`.
 - A version commit from another repo's CI changes only `environments/production/<app>/values.yaml`,
   as `lume-bot` (see The GitHub App).
 - Nobody runs `terraform apply` or `kubectl apply` by hand, except the one-time steps below.
-
-## Which branch production follows
-
-Two settings, changed together: `revision` in `apps/values.yaml`, which Argo CD's
-applications follow, and `console_production_branch` in `terraform/pages.tf`'s variables, Console's
-Pages production branch. Starting a milestone sets both to its integration branch, in a pull request
-you merge; landing sets both back to `main`, committed by `lume-bot` (doc-6).
 
 ## One-time steps, by hand
 
@@ -75,12 +67,10 @@ Then, in order, as the tasks that need them come up:
 
 1. Turn R2 on in Cloudflare, create the state bucket `lume-terraform-state` and an R2 token for it.
 2. Put the providers' tokens in the repo's GitHub Actions secrets (see Credentials).
-3. Run the first `terraform apply` from your machine, from the branch of the task that adds the
-   cluster, before it merges: it creates the cluster CI then manages.
-4. Generate the age key; keep its private half in your password manager; put its public half in
+3. Generate the age key; keep its private half in your password manager; put its public half in
    `.sops.yaml`.
-5. Encrypt the hand-made secrets into each app's `secrets.sops.yaml` (see Secrets).
-6. Apply `bootstrap/` with `kubectl`: Argo CD, ksops, the age key's Secret, `lume-infra-repo` from
+4. Encrypt the hand-made secrets into each app's `secrets.sops.yaml` (see Secrets).
+5. Apply `bootstrap/` with `kubectl`: Argo CD, ksops, the age key's Secret, `lume-infra-repo` from
    `lume-bot`'s key, and the root application.
    From then on Argo CD and CI do the rest.
 
@@ -129,7 +119,7 @@ The GitHub Actions secrets CI uses:
 | `GRAFANA_CLOUD_TOKEN` | A Grafana Cloud access policy token that can manage the stack, its alert rules, contact points and synthetic checks, and create Alloy's tokens |
 | `SENTRY_AUTH_TOKEN` | A Sentry user auth token with `project:admin` and `org:read`, for the projects, their keys and rate limits; an organisation token can't take `project:admin` |
 | `PACKAGES_READ_TOKEN` | The `read:packages` token, handed to Console's Pages build |
-| `LUME_BOT_APP_ID`, `LUME_BOT_PRIVATE_KEY` | `lume-bot`, for the pull request comments and the branch setting |
+| `LUME_BOT_APP_ID`, `LUME_BOT_PRIVATE_KEY` | `lume-bot`, for the pull request comments |
 
 Terraform reads the cluster's credentials from DigitalOcean, so CI holds no kubeconfig. The address
 alerts that aren't urgent are emailed to is the GitHub Actions variable `ALERT_EMAIL`, which you set.
@@ -148,7 +138,7 @@ short-lived token from them. It authors:
 |---|---|
 | A deployable's version | `lume-infra`, `environments/production/<app>/values.yaml` |
 | A task's status | `lume-backlog` |
-| Landing's fast-forwards, and the branch setting | Every repo's `main`; `lume-infra` |
+| Landing's fast-forwards | Every repo's `main` |
 
 ## The database
 
