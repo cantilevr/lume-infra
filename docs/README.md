@@ -199,3 +199,18 @@ Cloudflare. Apps upload to it through presigned URLs at R2's S3 address, allowed
 `app.lumeserve.com` by its CORS rule. A lifecycle rule deletes what is under `pending/` after a day.
 R2's S3 address is a Terraform output, given to the API as `lume.files.endpoint` and to Console's
 build as `UPLOAD_ORIGIN`.
+
+## Sentry
+
+The organisation `cantilevr`, in Sentry's EU region (`de.sentry.io`), on the free Developer plan, was
+made by hand (One-time steps), with its team `cantilevr`; Terraform reads neither and holds the
+projects and their keys. Each project's team is `cantilevr`, since CI's token can't create a team.
+
+| Project | Platform | Key's rate limit | Its DSN reaches |
+|---|---|---|---|
+| `lume-api` | `java-spring-boot` | 120 events a day | `SENTRY_DSN` in `lume-api-terraform` |
+| `lume-console` | `javascript-react` | 40 events a day | The output `console_sentry_dsn`, for Console's build |
+
+Each project has one key, Terraform's, and no default key. The limits keep a looping bug from using up
+the month's 5,000 errors: both looping all month send 4,960. Each project keeps Sentry's default alert
+rule, which emails a new issue.

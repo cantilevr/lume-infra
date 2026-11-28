@@ -14,6 +14,10 @@ terraform {
       source  = "hashicorp/kubernetes"
       version = "~> 3.5"
     }
+    sentry = {
+      source  = "jianyuan/sentry"
+      version = "~> 0.17"
+    }
     tls = {
       source  = "hashicorp/tls"
       version = "~> 4.4"
