@@ -9,7 +9,8 @@ data "cloudflare_zone" "lume" {
 data "cloudflare_ip_ranges" "cloudflare" {}
 
 locals {
-  zone_id = data.cloudflare_zone.lume.zone_id
+  zone_id    = data.cloudflare_zone.lume.zone_id
+  account_id = data.cloudflare_zone.lume.account.id
 }
 
 resource "cloudflare_zone_setting" "ssl" {
@@ -91,4 +92,83 @@ resource "cloudflare_origin_ca_certificate" "lume" {
   hostnames          = ["*.lumeserve.com", "lumeserve.com"]
   request_type       = "origin-rsa"
   requested_validity = 5475
+}
+
+resource "cloudflare_r2_bucket" "files" {
+  account_id   = local.account_id
+  name         = "lume-files"
+  jurisdiction = "eu"
+}
+
+resource "cloudflare_r2_custom_domain" "files" {
+  account_id   = local.account_id
+  bucket_name  = cloudflare_r2_bucket.files.name
+  jurisdiction = cloudflare_r2_bucket.files.jurisdiction
+  zone_id      = local.zone_id
+  domain       = "files.lumeserve.com"
+  enabled      = true
+  min_tls      = "1.2"
+}
+
+resource "cloudflare_r2_bucket_cors" "files" {
+  account_id   = local.account_id
+  bucket_name  = cloudflare_r2_bucket.files.name
+  jurisdiction = cloudflare_r2_bucket.files.jurisdiction
+
+  rules = [{
+    allowed = {
+      origins = ["https://app.lumeserve.com"]
+      methods = ["PUT"]
+      headers = ["Content-Type"]
+    }
+    max_age_seconds = 3600
+  }]
+}
+
+resource "cloudflare_r2_bucket_lifecycle" "files" {
+  account_id   = local.account_id
+  bucket_name  = cloudflare_r2_bucket.files.name
+  jurisdiction = cloudflare_r2_bucket.files.jurisdiction
+
+  rules = [
+    {
+      id         = "Delete pending uploads"
+      enabled    = true
+      conditions = { prefix = "pending/" }
+      delete_objects_transition = {
+        condition = { type = "Age", max_age = 86400 }
+      }
+    },
+    {
+      id         = "Default Multipart Abort Rule"
+      enabled    = true
+      conditions = { prefix = "" }
+      abort_multipart_uploads_transition = {
+        condition = { type = "Age", max_age = 604800 }
+      }
+    },
+  ]
+}
+
+data "cloudflare_account_api_token_permission_groups_list" "r2_write" {
+  account_id = local.account_id
+  name       = "Workers R2 Storage Bucket Item Write"
+}
+
+resource "cloudflare_account_token" "files" {
+  account_id = local.account_id
+  name       = "lume-files"
+
+  policies = [{
+    effect            = "allow"
+    permission_groups = [{ id = data.cloudflare_account_api_token_permission_groups_list.r2_write.result[0].id }]
+    resources = jsonencode({
+      "com.cloudflare.edge.r2.bucket.${local.account_id}_${cloudflare_r2_bucket.files.jurisdiction}_${cloudflare_r2_bucket.files.name}" = "*"
+    })
+  }]
+}
+
+output "r2_endpoint" {
+  description = "R2's S3 address, for the API's lume.files.endpoint and Console's UPLOAD_ORIGIN"
+  value       = "https://${local.account_id}.${cloudflare_r2_bucket.files.jurisdiction}.r2.cloudflarestorage.com"
 }
