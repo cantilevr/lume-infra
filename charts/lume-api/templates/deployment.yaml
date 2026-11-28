@@ -8,7 +8,7 @@ metadata:
   labels:
     {{- include "lume-api.labels" . | nindent 4 }}
 spec:
-  replicas: 1
+  replicas: {{ .Values.replicas }}
   strategy:
     type: RollingUpdate
     rollingUpdate:

@@ -9,6 +9,8 @@ user=${1:?usage: bootstrap/make-api-secrets.sh <GitHub user for the pull token>}
 cd "$(git rev-parse --show-toplevel)"
 
 out=environments/production/lume-api/secrets.sops.yaml
+tmp=$(mktemp "$out.XXXXXX")
+trap 'rm -f "$tmp"' EXIT
 hash=$(printf '%s' "$LUME_API_KEY" | shasum -a 256 | cut -d' ' -f1)
 {
   kubectl create secret generic lume-api-sops --namespace lume \
@@ -20,5 +22,6 @@ hash=$(printf '%s' "$LUME_API_KEY" | shasum -a 256 | cut -d' ' -f1)
     --docker-server=ghcr.io --docker-username="$user" --docker-password="$GHCR_TOKEN" \
     --dry-run=client -o yaml
 } | yq 'del(.metadata.creationTimestamp)' \
-  | sops --encrypt --filename-override "$out" --input-type yaml --output-type yaml /dev/stdin > "$out"
+  | sops --encrypt --filename-override "$out" --input-type yaml --output-type yaml /dev/stdin > "$tmp"
+mv "$tmp" "$out"
 echo "Wrote $out"
