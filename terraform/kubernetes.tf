@@ -34,6 +34,8 @@ resource "kubernetes_secret_v1" "lume_api" {
     SPRING_FLYWAY_USER         = digitalocean_database_user.owner.name
     SPRING_FLYWAY_PASSWORD     = digitalocean_database_user.owner.password
     SENTRY_DSN                 = sentry_key.api.dsn["public"]
+    LUME_FILES_ACCESSKEYID     = cloudflare_account_token.files.id
+    LUME_FILES_SECRETACCESSKEY = sha256(cloudflare_account_token.files.value)
   }
 }
 

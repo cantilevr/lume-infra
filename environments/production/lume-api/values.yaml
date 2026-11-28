@@ -8,4 +8,7 @@ config:
   lume.web.sign-in-url: https://app.lumeserve.com/sign-in
   lume.web.allowed-origin: https://app.lumeserve.com
   lume.web.cookie-domain: .lumeserve.com
+  lume.files.bucket: lume-files
+  lume.files.endpoint: https://eb8ff1aa6ee6b3d8f491b09af22e8f6c.eu.r2.cloudflarestorage.com
+  lume.files.public-base-url: https://files.lumeserve.com
   sentry.environment: production

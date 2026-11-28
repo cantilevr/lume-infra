@@ -122,7 +122,7 @@ The GitHub Actions secrets CI uses:
 |---|---|
 | `DIGITALOCEAN_TOKEN` | DigitalOcean's resources: read and write on Kubernetes, databases, load balancers |
 | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | The state bucket |
-| `CLOUDFLARE_API_TOKEN` | For `lumeserve.com`: Zone Settings, DNS, SSL and Certificates (the origin certificate), all edit; for the account: Cloudflare Pages and Workers R2 Storage, edit |
+| `CLOUDFLARE_API_TOKEN` | For `lumeserve.com`: Zone Settings, DNS, SSL and Certificates (the origin certificate), all edit; for the account: Cloudflare Pages, Workers R2 Storage and Account API Tokens (the files bucket's keys), edit |
 | `GRAFANA_CLOUD_TOKEN` | A Grafana Cloud access policy token that can manage the stack, its alert rules, contact points and synthetic checks, and create Alloy's tokens |
 | `SENTRY_AUTH_TOKEN` | A Sentry user auth token with `project:admin` and `org:read`, for the projects, their keys and rate limits; an organisation token can't take `project:admin` |
 | `PACKAGES_READ_TOKEN` | The `read:packages` token, handed to Console's Pages build |
@@ -194,11 +194,18 @@ TXT on `resend._domainkey`, their values in `resend.auto.tfvars`; and a DMARC TX
 
 ## Files
 
-One R2 bucket, `lume-files`, in Terraform: public, read at `files.lumeserve.com`, its custom domain in
-Cloudflare. Apps upload to it through presigned URLs at R2's S3 address, allowed from
-`app.lumeserve.com` by its CORS rule. A lifecycle rule deletes what is under `pending/` after a day.
-R2's S3 address is a Terraform output, given to the API as `lume.files.endpoint` and to Console's
-build as `UPLOAD_ORIGIN`.
+One R2 bucket, `lume-files`, in Terraform, in R2's EU jurisdiction: public, read at
+`files.lumeserve.com`, its custom domain in Cloudflare, with minimum TLS 1.2; its `r2.dev` address is
+off. Apps upload to it through presigned URLs at R2's S3 address, allowed from `app.lumeserve.com` by
+its CORS rule: `PUT`, with `Content-Type`. Its lifecycle rules delete what is under `pending/` after a
+day, and abort multipart uploads after 7 days, the rule R2 gives every bucket, kept since Terraform owns
+all of them. R2's S3 address, `https://<account id>.eu.r2.cloudflarestorage.com`, is the Terraform
+output `r2_endpoint`, given to the API as `lume.files.endpoint` and to Console's build as
+`UPLOAD_ORIGIN`.
+
+The API's keys are an account API token, `lume-files`, that Terraform makes, allowed only to read and
+write this bucket's objects: R2's access key id is the token's id, its secret the SHA-256 of the
+token's value.
 
 ## Sentry
 
