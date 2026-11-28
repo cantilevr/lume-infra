@@ -1,0 +1,11 @@
+image:
+  tag: 0.1.0
+
+config:
+  spring.datasource.url: jdbc:postgresql://private-lume-db-do-user-50067358-0.k.db.ondigitalocean.com:25060/lume?sslmode=require
+  lume.email.sender: resend
+  lume.email.from: lume <no-reply@lumeserve.com>
+  lume.web.sign-in-url: https://app.lumeserve.com/sign-in
+  lume.web.allowed-origin: https://app.lumeserve.com
+  lume.web.cookie-domain: .lumeserve.com
+  sentry.environment: production

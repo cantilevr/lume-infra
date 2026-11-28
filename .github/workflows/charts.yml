@@ -29,3 +29,11 @@ jobs:
             --version "$(yq .traefik.version apps/values.yaml)" \
             --namespace traefik \
             -f environments/production/traefik/values.yaml > /dev/null
+      - name: Lint and render each chart with its production values
+        run: |
+          for chart in charts/*/; do
+            name=$(basename "$chart")
+            values=environments/production/$name/values.yaml
+            helm lint "$chart" -f "$values"
+            helm template "$name" "$chart" -f "$values" > /dev/null
+          done

@@ -5,3 +5,9 @@ tlsStore:
   default:
     defaultCertificate:
       secretName: origin-cert
+
+providers:
+  kubernetesIngress:
+    publishedService:
+      enabled: true
+      pathOverride: traefik/traefik
