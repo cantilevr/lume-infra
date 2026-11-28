@@ -33,6 +33,7 @@ resource "kubernetes_secret_v1" "lume_api" {
     SPRING_DATASOURCE_PASSWORD = digitalocean_database_user.app.password
     SPRING_FLYWAY_USER         = digitalocean_database_user.owner.name
     SPRING_FLYWAY_PASSWORD     = digitalocean_database_user.owner.password
+    SENTRY_DSN                 = sentry_key.api.dsn["public"]
   }
 }
 
