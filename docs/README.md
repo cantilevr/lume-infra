@@ -79,6 +79,9 @@ Then, in order, as the tasks that need them come up:
    run `bootstrap/apply.sh` with your copy of the age key: Argo CD, ksops, the age key's Secret,
    `lume-infra-repo` and the root application. It needs `kubectl`, `helm`, `sops` and `yq`.
    From then on Argo CD and CI do the rest.
+6. Before Console's Pages project is first applied, install Cloudflare Pages' GitHub app on the
+   `cantilevr` organisation, with access to `lume-console`, from Cloudflare's dashboard (Workers &
+   Pages, Connect to Git). Terraform can't make that connection; it only names the repository.
 
 ## Terraform's state
 
@@ -125,7 +128,7 @@ The GitHub Actions secrets CI uses:
 | `CLOUDFLARE_API_TOKEN` | For `lumeserve.com`: Zone Settings, DNS, SSL and Certificates (the origin certificate), all edit; for the account: Cloudflare Pages, Workers R2 Storage and Account API Tokens (the files bucket's keys), edit |
 | `GRAFANA_CLOUD_TOKEN` | A Grafana Cloud access policy token that can manage the stack, its alert rules, contact points and synthetic checks, and create Alloy's tokens |
 | `SENTRY_AUTH_TOKEN` | A Sentry user auth token with `project:admin` and `org:read`, for the projects, their keys and rate limits; an organisation token can't take `project:admin` |
-| `PACKAGES_READ_TOKEN` | The `read:packages` token, handed to Console's Pages build |
+| `PACKAGES_READ_TOKEN` | The `read:packages` token, handed to Console's Pages build through the Terraform variable `packages_read_token` |
 | `LUME_BOT_APP_ID`, `LUME_BOT_PRIVATE_KEY` | `lume-bot`, for the pull request comments |
 
 Terraform reads the cluster's credentials from DigitalOcean, so CI holds no kubeconfig. The address
@@ -206,6 +209,26 @@ output `r2_endpoint`, given to the API as `lume.files.endpoint` and to Console's
 The API's keys are an account API token, `lume-files`, that Terraform makes, allowed only to read and
 write this bucket's objects: R2's access key id is the token's id, its secret the SHA-256 of the
 token's value.
+
+## Console
+
+Cloudflare Pages builds and serves Console: the project `lume-console`, in Terraform, built from
+`cantilevr/lume-console` through Cloudflare's GitHub app, with `main` as its production branch (doc-6,
+Until staging exists). It runs `pnpm run build` on build image v3 and serves `dist`, at
+`app.lumeserve.com`, its custom domain, with a proxied CNAME to the project's `pages.dev` address. A
+branch or pull request gets a preview build at Cloudflare's own address.
+
+| Build variable | Production | Preview |
+|---|---|---|
+| `NODE_VERSION` | `24` | `24` |
+| `VITE_API_URL` | `https://api.lumeserve.com` | The same |
+| `VITE_SENTRY_DSN` | The output `console_sentry_dsn` | Not set, so previews send nothing to Sentry |
+| `VITE_SENTRY_ENVIRONMENT` | `production` | `preview` |
+| `UPLOAD_ORIGIN` | The output `r2_endpoint` | The same |
+| `FILES_ORIGIN` | `https://files.lumeserve.com` | The same |
+| `NODE_AUTH_TOKEN` | The `read:packages` token, a secret, for `@cantilevr` packages | The same |
+
+Sentry's release is the commit, which Pages gives every build as `CF_PAGES_COMMIT_SHA`.
 
 ## Sentry
 

@@ -168,7 +168,74 @@ resource "cloudflare_account_token" "files" {
   }]
 }
 
+locals {
+  r2_endpoint = "https://${local.account_id}.${cloudflare_r2_bucket.files.jurisdiction}.r2.cloudflarestorage.com"
+
+  console_env_vars = {
+    NODE_VERSION    = { type = "plain_text", value = "24" }
+    VITE_API_URL    = { type = "plain_text", value = "https://api.lumeserve.com" }
+    UPLOAD_ORIGIN   = { type = "plain_text", value = local.r2_endpoint }
+    FILES_ORIGIN    = { type = "plain_text", value = "https://files.lumeserve.com" }
+    NODE_AUTH_TOKEN = { type = "secret_text", value = var.packages_read_token }
+  }
+}
+
 output "r2_endpoint" {
   description = "R2's S3 address, for the API's lume.files.endpoint and Console's UPLOAD_ORIGIN"
-  value       = "https://${local.account_id}.${cloudflare_r2_bucket.files.jurisdiction}.r2.cloudflarestorage.com"
+  value       = local.r2_endpoint
+}
+
+resource "cloudflare_pages_project" "console" {
+  account_id        = local.account_id
+  name              = "lume-console"
+  production_branch = "main"
+
+  source = {
+    type = "github"
+    config = {
+      owner                          = "cantilevr"
+      repo_name                      = "lume-console"
+      production_branch              = "main"
+      production_deployments_enabled = true
+      preview_deployment_setting     = "all"
+      pr_comments_enabled            = true
+    }
+  }
+
+  build_config = {
+    build_command   = "pnpm run build"
+    destination_dir = "dist"
+    root_dir        = ""
+  }
+
+  deployment_configs = {
+    production = {
+      build_image_major_version = 3
+      env_vars = merge(local.console_env_vars, {
+        VITE_SENTRY_DSN         = { type = "plain_text", value = sentry_key.console.dsn["public"] }
+        VITE_SENTRY_ENVIRONMENT = { type = "plain_text", value = "production" }
+      })
+    }
+    preview = {
+      build_image_major_version = 3
+      env_vars = merge(local.console_env_vars, {
+        VITE_SENTRY_ENVIRONMENT = { type = "plain_text", value = "preview" }
+      })
+    }
+  }
+}
+
+resource "cloudflare_pages_domain" "console" {
+  account_id   = local.account_id
+  project_name = cloudflare_pages_project.console.name
+  name         = "app.lumeserve.com"
+}
+
+resource "cloudflare_dns_record" "app" {
+  zone_id = local.zone_id
+  name    = "app.lumeserve.com"
+  type    = "CNAME"
+  content = cloudflare_pages_project.console.subdomain
+  proxied = true
+  ttl     = 1
 }
