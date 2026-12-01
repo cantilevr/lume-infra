@@ -13,6 +13,7 @@ env:
   DIGITALOCEAN_TOKEN: ${{ secrets.DIGITALOCEAN_TOKEN }}
   CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
   SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+  TF_VAR_packages_read_token: ${{ secrets.PACKAGES_READ_TOKEN }}
 defaults:
   run:
     working-directory: terraform

@@ -12,3 +12,9 @@ variable "resend_rsend" {
   description = "The CNAME record's target on rsend.lumeserve.com, from Resend's domain page"
   type        = string
 }
+
+variable "packages_read_token" {
+  description = "A GitHub token with read:packages, for Console's Pages build to install @cantilevr packages"
+  type        = string
+  sensitive   = true
+}
