@@ -226,7 +226,7 @@ branch or pull request gets a preview build at Cloudflare's own address.
 | `VITE_SENTRY_ENVIRONMENT` | `production` | `preview` |
 | `UPLOAD_ORIGIN` | The output `r2_endpoint` | The same |
 | `FILES_ORIGIN` | `https://files.lumeserve.com` | The same |
-| `NODE_AUTH_TOKEN` | The `read:packages` token, a secret, for `@cantilevr` packages | The same |
+| `pnpm_config__auth` | A secret, `{"https://npm.pkg.github.com":{"@cantilevr":{"authToken":"<the read:packages token>"}}}`, so pnpm installs `@cantilevr` packages: pnpm reads registry tokens from the environment, never from the repo's `.npmrc` | The same |
 
 Sentry's release is the commit, which Pages gives every build as `CF_PAGES_COMMIT_SHA`.
 
