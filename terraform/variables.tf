@@ -19,10 +19,9 @@ variable "packages_read_token" {
   sensitive   = true
 }
 
-variable "oci_private_key" {
-  description = "The private half of the Oracle Cloud user terraform's API key"
+variable "admin_ssh_public_key" {
+  description = "The public key allowed to SSH into the Hetzner server as root, once port 22 is opened"
   type        = string
-  sensitive   = true
 }
 
 variable "alert_email" {
