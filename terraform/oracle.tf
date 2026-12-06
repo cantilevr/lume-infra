@@ -9,6 +9,7 @@ provider "oci" {
 locals {
   tenancy_ocid       = "ocid1.tenancy.oc1..aaaaaaaaybgz52l6znsorkdflr7xa22d3vnkvpal26bbctgutivnr2r7rfla"
   kubernetes_version = "v1.37.1"
+  node_image         = "Oracle-Linux-9.8-aarch64-2026.10.16-0-OKE-1.37.1-2067"
 
   vcn_cidr      = "10.0.0.0/16"
   endpoint_cidr = "10.0.0.0/28"
@@ -228,12 +229,47 @@ data "oci_containerengine_node_pool_option" "arm64" {
   node_pool_os_arch     = "AARCH64"
 }
 
-output "oke_arm64_images" {
-  value = [for s in data.oci_containerengine_node_pool_option.arm64.sources : s.source_name]
+locals {
+  node_image_id = one([
+    for source in data.oci_containerengine_node_pool_option.arm64.sources :
+    source.image_id if source.source_name == local.node_image
+  ])
 }
 
-output "oke_kubernetes_versions" {
-  value = data.oci_containerengine_node_pool_option.arm64.kubernetes_versions
+resource "oci_containerengine_node_pool" "lume" {
+  cluster_id         = oci_containerengine_cluster.lume.id
+  compartment_id     = local.compartment_id
+  name               = "lume-pool"
+  kubernetes_version = local.kubernetes_version
+  node_shape         = "VM.Standard.A1.Flex"
+
+  node_shape_config {
+    ocpus         = 2
+    memory_in_gbs = 12
+  }
+
+  node_source_details {
+    source_type             = "IMAGE"
+    image_id                = local.node_image_id
+    boot_volume_size_in_gbs = 50
+  }
+
+  node_config_details {
+    size = 1
+
+    dynamic "placement_configs" {
+      for_each = data.oci_identity_availability_domains.all.availability_domains
+
+      content {
+        availability_domain = placement_configs.value.name
+        subnet_id           = oci_core_subnet.nodes.id
+      }
+    }
+
+    node_pool_pod_network_option_details {
+      cni_type = "FLANNEL_OVERLAY"
+    }
+  }
 }
 
 resource "oci_budget_budget" "tenancy" {
