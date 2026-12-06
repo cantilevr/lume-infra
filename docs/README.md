@@ -30,7 +30,6 @@ values in `environments/production/`:
 | Piece | Does |
 |---|---|
 | Argo CD, with ksops | Syncs the cluster from this repo, decrypting SOPS files |
-| Traefik | The ingress controller, serving Cloudflare's origin certificate as its default certificate, behind the load balancer Terraform creates. Terraform also creates Traefik's Service, of type LoadBalancer, which names the load balancer with the `kubernetes.digitalocean.com/load-balancer-id` annotation, so the `api` record takes the address from Terraform; the chart's own Service is off. Terraform ignores the `service.beta.kubernetes.io/do-loadbalancer-type` annotation, which DigitalOcean's cloud controller adds. Traefik copies that Service's address into each Ingress's status (`publishedService` with `pathOverride: traefik/traefik`), so Argo CD sees an Ingress as healthy. The Service's `loadBalancerSourceRanges` are Cloudflare's IPv4 and IPv6 ranges, read by Terraform from Cloudflare, so the load balancer answers only Cloudflare and a change to the ranges shows in the next plan |
 | The database grant | A Job in `lume-api`'s chart, an Argo CD PreSync hook, so it runs as `doadmin` on every sync of `lume-api` before its pods change; it grants `lume_owner` `CREATE` on the `lume` database, and changes nothing once granted. It gives up after 10 seconds connecting and 2 minutes in all, and `lume-api`'s automated sync retries a failed sync 5 times, backing off from 30 seconds |
 | Grafana Alloy | From Grafana's Kubernetes monitoring chart: the cluster's, the API's and the database's logs, metrics and traces to Grafana Cloud |
 
@@ -42,7 +41,8 @@ flowchart LR
   review -->|merge| int[Integration branch]
   int -->|you fast-forward| main[main]
   main -->|CI: terraform apply| providers[DigitalOcean, Hetzner Cloud, Cloudflare, Grafana, Sentry]
-  main -->|Argo CD syncs| cluster[Cluster]
+  main -->|Argo CD syncs| cluster[Hetzner cluster]
+  main -.->|its own Argo CD syncs, until it goes| docluster[DigitalOcean's cluster]
 ```
 
 - A pull request shows Terraform's plan against production as a comment, and lints the charts.
@@ -78,7 +78,8 @@ Then, in order, as the tasks that need them come up:
    `GHCR_TOKEN` (`read:packages`) set, and commit the file it writes.
 5. Run `bootstrap/make-repo-secret.sh` with `lume-bot`'s App id, installation id and key file, and
    commit the `environments/production/argo-cd/secrets.sops.yaml` it writes. Once that is on `main`,
-   run `bootstrap/apply.sh` with your copy of the age key: Argo CD, ksops, the age key's Secret,
+   run `bootstrap/apply.sh` with your copy of the age key, with `KUBECONFIG` pointing at the cluster
+   (see Hetzner Cloud): Argo CD, ksops, the age key's Secret,
    `lume-infra-repo` and the root application. It needs `kubectl`, `helm`, `sops` and `yq`.
    From then on Argo CD and CI do the rest.
 6. Before Console's Pages project is first applied, install Cloudflare Pages' GitHub app on the
@@ -97,7 +98,6 @@ keys are only in CI and on your machine.
 |---|---|---|
 | The database users' passwords (`lume_owner`, `lume_app`) | Terraform, through DigitalOcean's API | A Kubernetes Secret Terraform writes |
 | The R2 keys for the files bucket | Terraform | A Kubernetes Secret Terraform writes |
-| Cloudflare's origin certificate, for `lumeserve.com` and `*.lumeserve.com`, and its key | Terraform | A Kubernetes TLS Secret Terraform writes, which Traefik serves |
 | The Sentry DSN | Terraform, from the Sentry project | A Kubernetes Secret Terraform writes |
 | Grafana Cloud's tokens for Alloy | Terraform | A Kubernetes Secret Terraform writes |
 | The database's metrics credentials | Terraform, from DigitalOcean | Into `grafana-cloud`, for Alloy to read the database's metrics address |
@@ -109,13 +109,12 @@ keys are only in CI and on your machine.
 
 A secret Terraform writes never appears in this repo; a hand-made one appears only encrypted.
 
-Terraform creates the `lume`, `traefik` and `monitoring` namespaces, before the Secrets it writes into
+Terraform creates the `lume` and `monitoring` namespaces, before the Secrets it writes into
 them; `bootstrap/` creates `argocd`.
 
 | Namespace | Holds | Secrets |
 |---|---|---|
 | `lume` | `lume-api`, and the grant Job | `lume-api-terraform` (database users, R2 keys, Sentry DSN), `lume-api-sops` (Resend key, admin key's hash), `lume-db-admin` (`doadmin`, for the Job only), `ghcr-pull` |
-| `traefik` | Traefik | `origin-cert` |
 | `monitoring` | Alloy | `grafana-cloud` (with the database's metrics credentials) |
 | `argocd` | Argo CD, with ksops | `sops-age`; `lume-infra-repo`, the repository credential: `lume-bot`'s App id, installation id and key, so Argo CD can read this private repo, in `environments/production/argo-cd/secrets.sops.yaml` |
 
@@ -128,14 +127,14 @@ The GitHub Actions secrets CI uses:
 | `DIGITALOCEAN_TOKEN` | DigitalOcean's resources: read and write on Kubernetes, databases, load balancers |
 | `HCLOUD_TOKEN` | A read and write API token of the Hetzner Cloud project `lume` |
 | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | The state bucket |
-| `CLOUDFLARE_API_TOKEN` | For `lumeserve.com`: Zone Settings, DNS, SSL and Certificates (the origin certificate), all edit; for the account: Cloudflare Pages, Workers R2 Storage and Account API Tokens (the files bucket's keys), edit |
+| `CLOUDFLARE_API_TOKEN` | For `lumeserve.com`: Zone Settings, DNS, SSL and Certificates (which revoked the origin certificate), all edit; for the account: Cloudflare Pages, Workers R2 Storage and Account API Tokens (the files bucket's keys), edit |
 | `GRAFANA_CLOUD_TOKEN` | A Grafana Cloud access policy token that can manage the stack, its alert rules, contact points and synthetic checks, and create Alloy's tokens |
 | `SENTRY_AUTH_TOKEN` | A Sentry user auth token with `project:admin` and `org:read`, for the projects, their keys and rate limits; an organisation token can't take `project:admin` |
 | `PACKAGES_READ_TOKEN` | The `read:packages` token, handed to Console's Pages build through the Terraform variable `packages_read_token` |
 | `LUME_BOT_APP_ID`, `LUME_BOT_PRIVATE_KEY` | `lume-bot`, for the pull request comments |
 | `ALERT_EMAIL` | The address alerts that aren't urgent are emailed to |
 
-Terraform reads the cluster's credentials from DigitalOcean, so CI holds no kubeconfig. The address
+Terraform signs its own client certificate for the cluster (see Hetzner Cloud), so CI holds no kubeconfig. The address
 alerts that aren't urgent are emailed to is the GitHub Actions secret `ALERT_EMAIL`, which you set;
 Terraform reads it as `alert_email`, which is sensitive. It is a secret, not a variable, because this
 repo is public: Actions masks a secret in its logs, but prints a variable.
@@ -159,8 +158,15 @@ short-lived token from them. It authors:
 ## Hetzner Cloud
 
 lume is moving from DigitalOcean to one Hetzner Cloud server running k3s, in the project `lume`, which
-you made by hand (One-time steps). Until the move is done both run side by side; the Hetzner cluster
-runs nothing yet.
+you made by hand (One-time steps). Until the move is done both run side by side: Terraform's namespaces and
+Secrets, and Argo CD, are on the Hetzner cluster, and Terraform no longer touches DigitalOcean's, whose
+Argo CD still follows `main`. Traefik, its Service and the origin certificate are gone, and so is
+`lume-api`'s Ingress: the Cloudflare tunnel will route `api.lumeserve.com` straight to `lume-api`'s
+Service, so nothing needs a load balancer. Until it does, the `api` record still points at
+DigitalOcean's load balancer, and the public API doesn't answer. On the Hetzner cluster, `lume-api`'s
+sync stops at the database grant: its Job can't reach DigitalOcean's database, which admits only
+DigitalOcean's cluster, so Argo CD applies nothing else of `lume-api` until the database moves into the
+cluster.
 
 | Piece | Is |
 |---|---|
@@ -216,8 +222,7 @@ the variables already named that way, such as `LUME_ADMIN_APIKEYHASH`.
 | `secrets.sops.yaml` | `lume.email.resend-api-key`, `lume.admin.api-key-hash` |
 
 The chart's probes are the API's `/actuator/health/liveness` and `/actuator/health/readiness`, on the
-management port, 8081, which the Ingress never routes. The Ingress sends `api.lumeserve.com` to port
-8080, on Traefik's `websecure` entrypoint with the origin certificate. The pod asks for 250m of CPU
+management port, 8081, which its Service doesn't expose; the Service exposes only port 8080. The pod asks for 250m of CPU
 and 768Mi, with 768Mi as its memory limit and the JVM's heap at 75% of it; one replica, replaced
 without dropping to none. A new setting goes into this table, and its value into `environments/production/`, in
 a `lume-infra` task the app's task depends on.
@@ -229,7 +234,7 @@ records.
 
 | Setting | Value |
 |---|---|
-| SSL | Full (strict): Cloudflare reaches the cluster over TLS and checks the origin certificate |
+| SSL | Full (strict): Cloudflare reaches an origin over TLS and checks its certificate |
 | Always Use HTTPS | On |
 | Minimum TLS version | 1.2 |
 

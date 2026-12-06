@@ -6,8 +6,6 @@ data "cloudflare_zone" "lume" {
   }
 }
 
-data "cloudflare_ip_ranges" "cloudflare" {}
-
 locals {
   zone_id    = data.cloudflare_zone.lume.zone_id
   account_id = data.cloudflare_zone.lume.account.id
@@ -72,26 +70,6 @@ resource "cloudflare_dns_record" "api" {
   content = digitalocean_loadbalancer.lume.ip
   proxied = true
   ttl     = 1
-}
-
-resource "tls_private_key" "origin" {
-  algorithm = "RSA"
-  rsa_bits  = 2048
-}
-
-resource "tls_cert_request" "origin" {
-  private_key_pem = tls_private_key.origin.private_key_pem
-
-  subject {
-    common_name = "lumeserve.com"
-  }
-}
-
-resource "cloudflare_origin_ca_certificate" "lume" {
-  csr                = tls_cert_request.origin.cert_request_pem
-  hostnames          = ["*.lumeserve.com", "lumeserve.com"]
-  request_type       = "origin-rsa"
-  requested_validity = 5475
 }
 
 resource "cloudflare_r2_bucket" "files" {

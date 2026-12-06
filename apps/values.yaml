@@ -5,8 +5,3 @@ argoCd:
   chart: argo-cd
   repoURL: https://argoproj.github.io/argo-helm
   version: 10.20.0
-
-traefik:
-  chart: traefik
-  repoURL: https://traefik.github.io/charts
-  version: 43.0.0
