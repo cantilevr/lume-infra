@@ -223,7 +223,7 @@ resource "oci_containerengine_cluster" "lume" {
 
 data "oci_containerengine_node_pool_option" "arm64" {
   node_pool_option_id   = "all"
-  compartment_id        = local.compartment_id
+  compartment_id        = local.tenancy_ocid
   node_pool_k8s_version = local.kubernetes_version
   node_pool_os_arch     = "AARCH64"
 }
