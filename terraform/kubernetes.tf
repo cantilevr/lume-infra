@@ -17,6 +17,23 @@ resource "kubernetes_namespace_v1" "monitoring" {
   }
 }
 
+resource "kubernetes_namespace_v1" "cloudflared" {
+  metadata {
+    name = "cloudflared"
+  }
+}
+
+resource "kubernetes_secret_v1" "cloudflared_token" {
+  metadata {
+    name      = "cloudflared-token"
+    namespace = kubernetes_namespace_v1.cloudflared.metadata[0].name
+  }
+
+  data = {
+    token = data.cloudflare_zero_trust_tunnel_cloudflared_token.lume.token
+  }
+}
+
 resource "random_password" "db_owner" {
   length  = 32
   special = false

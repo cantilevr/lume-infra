@@ -63,11 +63,39 @@ resource "cloudflare_dns_record" "dmarc" {
   ttl     = 1
 }
 
+resource "cloudflare_zero_trust_tunnel_cloudflared" "lume" {
+  account_id = local.account_id
+  name       = "lume-tunnel"
+  config_src = "cloudflare"
+}
+
+resource "cloudflare_zero_trust_tunnel_cloudflared_config" "lume" {
+  account_id = local.account_id
+  tunnel_id  = cloudflare_zero_trust_tunnel_cloudflared.lume.id
+
+  config = {
+    ingress = [
+      {
+        hostname = "api.lumeserve.com"
+        service  = "http://lume-api.lume.svc.cluster.local:8080"
+      },
+      {
+        service = "http_status:404"
+      },
+    ]
+  }
+}
+
+data "cloudflare_zero_trust_tunnel_cloudflared_token" "lume" {
+  account_id = local.account_id
+  tunnel_id  = cloudflare_zero_trust_tunnel_cloudflared.lume.id
+}
+
 resource "cloudflare_dns_record" "api" {
   zone_id = local.zone_id
   name    = "api.lumeserve.com"
-  type    = "A"
-  content = digitalocean_loadbalancer.lume.ip
+  type    = "CNAME"
+  content = "${cloudflare_zero_trust_tunnel_cloudflared.lume.id}.cfargotunnel.com"
   proxied = true
   ttl     = 1
 }

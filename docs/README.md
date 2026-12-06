@@ -31,6 +31,7 @@ values in `environments/production/`:
 |---|---|
 | Argo CD, with ksops | Syncs the cluster from this repo, decrypting SOPS files |
 | CloudNativePG | The operator that runs Postgres (see The database), in `cnpg-system` |
+| cloudflared | The Cloudflare tunnel's connector (see The tunnel), from `charts/cloudflared`, in `cloudflared` |
 | Grafana Alloy | From Grafana's Kubernetes monitoring chart: the cluster's, the API's and the database's logs, metrics and traces to Grafana Cloud |
 
 ## How a change reaches production
@@ -100,6 +101,7 @@ keys are only in CI and on your machine.
 | The R2 keys for the files bucket | Terraform | A Kubernetes Secret Terraform writes |
 | The Sentry DSN | Terraform, from the Sentry project | A Kubernetes Secret Terraform writes |
 | Grafana Cloud's tokens for Alloy | Terraform | A Kubernetes Secret Terraform writes |
+| The tunnel's token | Terraform, from Cloudflare | `cloudflared-token`, a Kubernetes Secret Terraform writes |
 | The database's metrics credentials | Terraform, from DigitalOcean | Into `grafana-cloud`, for Alloy to read the database's metrics address |
 | The Resend API key | You, in Resend | `secrets.sops.yaml` |
 | The admin API key's hash | You: the key goes in your shell's `LUME_API_KEY`; its SHA-256, in lowercase hex, here | `secrets.sops.yaml` |
@@ -109,13 +111,14 @@ keys are only in CI and on your machine.
 
 A secret Terraform writes never appears in this repo; a hand-made one appears only encrypted.
 
-Terraform creates the `lume` and `monitoring` namespaces, before the Secrets it writes into
+Terraform creates the `lume`, `monitoring` and `cloudflared` namespaces, before the Secrets it writes into
 them; `bootstrap/` creates `argocd`.
 
 | Namespace | Holds | Secrets |
 |---|---|---|
 | `lume` | `lume-api`, and the database `lume-db` | `lume-api-terraform` (database users, R2 keys, Sentry DSN), `lume-api-sops` (Resend key, admin key's hash), `ghcr-pull`, `lume-db-owner` and `lume-db-lume-app` (each user's name and password, for CloudNativePG), and the certificates CloudNativePG makes |
 | `cnpg-system` | CloudNativePG's operator, made by Argo CD | None |
+| `cloudflared` | cloudflared | `cloudflared-token` |
 | `monitoring` | Alloy | `grafana-cloud` (with the database's metrics credentials) |
 | `argocd` | Argo CD, with ksops | `sops-age`; `lume-infra-repo`, the repository credential: `lume-bot`'s App id, installation id and key, so Argo CD can read this private repo, in `environments/production/argo-cd/secrets.sops.yaml` |
 
@@ -128,7 +131,7 @@ The GitHub Actions secrets CI uses:
 | `DIGITALOCEAN_TOKEN` | DigitalOcean's resources: read and write on Kubernetes, databases, load balancers |
 | `HCLOUD_TOKEN` | A read and write API token of the Hetzner Cloud project `lume` |
 | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | The state bucket |
-| `CLOUDFLARE_API_TOKEN` | For `lumeserve.com`: Zone Settings, DNS, SSL and Certificates (which revoked the origin certificate), all edit; for the account: Cloudflare Pages, Workers R2 Storage and Account API Tokens (the files bucket's keys), edit |
+| `CLOUDFLARE_API_TOKEN` | For `lumeserve.com`: Zone Settings, DNS, SSL and Certificates (which revoked the origin certificate), all edit; for the account: Cloudflare Pages, Workers R2 Storage and Account API Tokens (the files bucket's keys), and Cloudflare Tunnel, edit |
 | `GRAFANA_CLOUD_TOKEN` | A Grafana Cloud access policy token that can manage the stack, its alert rules, contact points and synthetic checks, and create Alloy's tokens |
 | `SENTRY_AUTH_TOKEN` | A Sentry user auth token with `project:admin` and `org:read`, for the projects, their keys and rate limits; an organisation token can't take `project:admin` |
 | `PACKAGES_READ_TOKEN` | The `read:packages` token, handed to Console's Pages build through the Terraform variable `packages_read_token` |
@@ -162,12 +165,13 @@ lume is moving from DigitalOcean to one Hetzner Cloud server running k3s, in the
 you made by hand (One-time steps). Until the move is done both run side by side: Terraform's namespaces and
 Secrets, and Argo CD, are on the Hetzner cluster, and Terraform no longer touches DigitalOcean's, whose
 Argo CD still follows `main`. Traefik, its Service and the origin certificate are gone, and so is
-`lume-api`'s Ingress: the Cloudflare tunnel will route `api.lumeserve.com` straight to `lume-api`'s
-Service, so nothing needs a load balancer. Until it does, the `api` record still points at
-DigitalOcean's load balancer, and the public API doesn't answer. The database is in the cluster (see The database); DigitalOcean's, which lume-api no longer
+`lume-api`'s Ingress: the Cloudflare tunnel routes `api.lumeserve.com` straight to `lume-api`'s
+Service (see The tunnel), so nothing needs a load balancer; DigitalOcean's, which nothing reaches any
+more, stays in Terraform until DigitalOcean goes. The database is in the cluster (see The database); DigitalOcean's, which lume-api no longer
 uses, stays until DigitalOcean goes. DigitalOcean's Argo CD, still following `main`, installs
 CloudNativePG there too, but its `lume-db` never starts (DigitalOcean has no `local-path` storage, and
-Terraform writes its Secrets only to the Hetzner cluster), and its `lume-api` can't reach a database.
+Terraform writes its Secrets only to the Hetzner cluster), its `lume-api` can't reach a database, and its `cloudflared` never syncs (no `cloudflared` namespace or
+token there), so no second connector ever joins the tunnel.
 
 | Piece | Is |
 |---|---|
@@ -238,7 +242,7 @@ the variables already named that way, such as `LUME_ADMIN_APIKEYHASH`.
 | `secrets.sops.yaml` | `lume.email.resend-api-key`, `lume.admin.api-key-hash` |
 
 The chart's probes are the API's `/actuator/health/liveness` and `/actuator/health/readiness`, on the
-management port, 8081, which its Service doesn't expose; the Service exposes only port 8080. The pod asks for 250m of CPU
+management port, 8081, which its Service doesn't expose; the Service exposes only port 8080, which the tunnel reaches. The pod asks for 250m of CPU
 and 768Mi, with 768Mi as its memory limit and the JVM's heap at 75% of it; one replica, replaced
 without dropping to none. A new setting goes into this table, and its value into `environments/production/`, in
 a `lume-infra` task the app's task depends on.
@@ -250,7 +254,7 @@ records.
 
 | Setting | Value |
 |---|---|
-| SSL | Full (strict): Cloudflare reaches an origin over TLS and checks its certificate |
+| SSL | Full (strict): Cloudflare reaches an origin over TLS and checks its certificate. It applies to `app` (Pages) and `files` (R2); `api` comes through the tunnel (see The tunnel) |
 | Always Use HTTPS | On |
 | Minimum TLS version | 1.2 |
 
@@ -258,6 +262,25 @@ Resend's records, for sending as `no-reply@lumeserve.com`: CNAMEs on `send` and 
 TXT on `resend._domainkey`, their values in `resend.auto.tfvars`; and a DMARC TXT on `_dmarc`,
 `p=none`, which only reports. None is proxied. If Resend's records change, copy the new values into
 `resend.auto.tfvars`.
+
+## The tunnel
+
+`api.lumeserve.com` reaches `lume-api` through a Cloudflare Tunnel, `lume-tunnel`, so nothing in the
+cluster accepts a connection from the internet (the firewall lets in only the Kubernetes API).
+Terraform holds the tunnel and its configuration, which Cloudflare keeps (`config_src = "cloudflare"`):
+`api.lumeserve.com` goes to `http://lume-api.lume.svc.cluster.local:8080`, and any other hostname gets a
+404. The `api` record is a proxied CNAME to `<tunnel id>.cfargotunnel.com`. A new public hostname is a
+new rule there, before the 404, and a new record.
+
+cloudflared, two replicas from `charts/cloudflared` with the image's tag pinned in
+`environments/production/cloudflared/values.yaml`, connects out to Cloudflare with the tunnel's token,
+from the Secret `cloudflared-token`; it doesn't update itself (`--no-autoupdate`). Each replica is ready
+once it holds a connection to Cloudflare (`/ready` on its metrics port, 2000), and is restarted when it
+loses it for 30 seconds; it asks for 20m of CPU and 64 Mi, with 128 Mi as its limit. Each replica holds
+its own connections, and either one's can carry requests, so the API keeps answering while one restarts.
+It has no service account token, since it never calls Kubernetes. Behind the tunnel, Cloudflare
+still terminates TLS for `api`; the zone's Full (strict) setting no longer applies to it, since no
+origin certificate is involved.
 
 ## Files
 
