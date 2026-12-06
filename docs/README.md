@@ -13,7 +13,8 @@ System overview (doc-5); how a version moves from a task to production is in its
 
 | Path | Holds |
 |---|---|
-| `terraform/` | One root module: the DigitalOcean (cluster, database), Cloudflare (DNS, Pages, R2), Grafana Cloud and Sentry resources, and the Kubernetes Secrets Terraform writes. One file per provider's resources |
+| `terraform/` | One root module: the DigitalOcean (cluster, database), Hetzner Cloud (server, firewall, k3s's certificates), Cloudflare (DNS, Pages, R2), Grafana Cloud and Sentry resources, and the Kubernetes Secrets Terraform writes. One file per provider's resources |
+| `terraform/admin.auto.tfvars` | The public SSH key allowed into the Hetzner server; public, so committed |
 | `terraform/resend.auto.tfvars` | Resend's DNS record values, copied from Resend's domain page; public, so committed |
 | `bootstrap/` | What is run once, by hand, before Argo CD can take over: `apply.sh` installs Argo CD with ksops from the same chart and values as its application, makes the age key's Secret from your copy of the key, applies the repository credential and the root application; `make-repo-secret.sh` writes the repository credential, encrypted; `make-api-secrets.sh` writes `lume-api`'s hand-made secrets, encrypted. The age key itself is never committed |
 | `apps/` | Argo CD's applications, as a Helm chart, following `main`: the root, `lume-root`, which manages itself and reads this folder, and one per chart. Each has two sources: the chart, with its values in `environments/production/<app>/`, and that folder, built by kustomize with ksops |
@@ -40,7 +41,7 @@ flowchart LR
   pr[Pull request] -->|CI: terraform plan, helm lint| review[Review]
   review -->|merge| int[Integration branch]
   int -->|you fast-forward| main[main]
-  main -->|CI: terraform apply| providers[DigitalOcean, Cloudflare, Grafana, Sentry]
+  main -->|CI: terraform apply| providers[DigitalOcean, Hetzner Cloud, Cloudflare, Grafana, Sentry]
   main -->|Argo CD syncs| cluster[Cluster]
 ```
 
@@ -58,6 +59,7 @@ These are yours: an agent never runs them.
 Accounts and keys, before any task:
 
 - `lumeserve.com`'s nameservers pointed to Cloudflare.
+- The Hetzner Cloud account, its project `lume`, and a read and write API token for it.
 - Resend's domain and an API key; the Sentry organisation, EU region; the Grafana Cloud stack, EU
   region; Grafana IRM on your phone; the Renovate app on the organisation.
 - `lume-bot` (see The GitHub App); `lume-backlog`'s Actions access set to "Accessible from
@@ -124,7 +126,7 @@ The GitHub Actions secrets CI uses:
 | Secret | For |
 |---|---|
 | `DIGITALOCEAN_TOKEN` | DigitalOcean's resources: read and write on Kubernetes, databases, load balancers |
-| `OCI_PRIVATE_KEY` | The private half of the API key of Oracle Cloud's user `terraform`, in the Default identity domain, in the group `terraform`, which a tenancy-wide policy lets manage everything. The tenancy, the user and the key's fingerprint are not secret, so they are in `oracle.tf`. Only the provider's configuration is left (see Oracle Cloud) |
+| `HCLOUD_TOKEN` | A read and write API token of the Hetzner Cloud project `lume` |
 | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | The state bucket |
 | `CLOUDFLARE_API_TOKEN` | For `lumeserve.com`: Zone Settings, DNS, SSL and Certificates (the origin certificate), all edit; for the account: Cloudflare Pages, Workers R2 Storage and Account API Tokens (the files bucket's keys), edit |
 | `GRAFANA_CLOUD_TOKEN` | A Grafana Cloud access policy token that can manage the stack, its alert rules, contact points and synthetic checks, and create Alloy's tokens |
@@ -154,12 +156,42 @@ short-lived token from them. It authors:
 | A task's status | `lume-backlog` |
 | Landing's fast-forwards | Every repo's `main` |
 
-## Oracle Cloud
+## Hetzner Cloud
 
-lume was to move to Oracle Cloud's Always Free allowance, but the tenancy never left Free Tier, whose
-limits allow no OKE cluster, NAT gateway or service gateway; lume moves to Hetzner instead. Oracle's
-resources are destroyed. `oracle.tf` keeps only the `oci` provider's configuration, which Terraform
-needed to destroy them, until LUME-98 removes it and `OCI_PRIVATE_KEY` with it.
+lume is moving from DigitalOcean to one Hetzner Cloud server running k3s, in the project `lume`, which
+you made by hand (One-time steps). Until the move is done both run side by side; the Hetzner cluster
+runs nothing yet.
+
+| Piece | Is |
+|---|---|
+| `lume-server` | A `cax21`: 4 Arm vCPUs, 8 GB and an 80 GB disk, in `fsn1` (Falkenstein), on Ubuntu 24.04, with a public IPv4 and IPv6 address. Delete and rebuild protection are on, so neither Terraform nor the console removes it without turning them off first. No Hetzner backups: the cluster is rebuilt from this repo, and the database's data comes back from R2 |
+| `lume-firewall` | Lets in only TCP 6443, the Kubernetes API, from anywhere, since CI reaches it from GitHub's runners; k3s accepts only a client certificate signed by its client CA. Everything going out is allowed. SSH is closed: opening 22 is a pull request |
+| `lume-admin` | The SSH key in `admin.auto.tfvars`, root's only key |
+
+cloud-init installs k3s once, at the server's first boot (retrying the download, and stopping at the first
+failure), from its install script at the version
+pinned in `hetzner.tf`, as `server --disable traefik --disable servicelb`: no ingress controller, no
+load balancer, and k3s's local-path storage on the server's own disk. Terraform ignores later changes
+to the server's user data, image and SSH keys, so none of them replaces it; changing the pinned version
+does not upgrade k3s either.
+
+Terraform makes k3s's certificate authorities before the server exists, and cloud-init writes them
+into `/var/lib/rancher/k3s/server/tls/`, where k3s takes them instead of generating its own: the server,
+client and request-header CAs, etcd's peer and server CAs (which k3s requires even without etcd), all
+ECDSA and valid 10 years, and the RSA key that signs service account tokens. Terraform refuses to
+destroy any of them (`prevent_destroy`): the server never sees a new one, since its user data is ignored,
+so a replaced CA would lock Terraform out. Terraform also signs an admin client certificate
+(`O=system:masters`) with the client CA, valid 5 years and renewed by the first apply on `main` in its
+last year, and the sensitive output `kubeconfig` holds it.
+
+The CAs' keys are in the server's user data, which whoever holds `HCLOUD_TOKEN` can read, as they can the
+state, and which Hetzner's metadata service, `169.254.169.254`, serves to the server for its whole life.
+So pods can't reach it: before k3s starts, cloud-init enables `lume-metadata-block`, a systemd unit
+that loads an nftables table of its own, `lume_metadata`, dropping forwarded traffic to that address at
+every boot. The server itself, and a pod on the host network, still reach it.
+
+To use `kubectl` yourself, with the state bucket's keys in your shell:
+`terraform -chdir=terraform output -raw kubeconfig > ~/.kube/lume-hetzner`.
 
 ## The database
 
