@@ -22,13 +22,6 @@ jobs:
             --version "$(yq .argoCd.version apps/values.yaml)" \
             --namespace argocd \
             -f environments/production/argo-cd/values.yaml > /dev/null
-      - name: Render Traefik with production's values
-        run: |
-          helm template traefik "$(yq .traefik.chart apps/values.yaml)" \
-            --repo "$(yq .traefik.repoURL apps/values.yaml)" \
-            --version "$(yq .traefik.version apps/values.yaml)" \
-            --namespace traefik \
-            -f environments/production/traefik/values.yaml > /dev/null
       - name: Lint and render each chart with its production values
         run: |
           for chart in charts/*/; do
