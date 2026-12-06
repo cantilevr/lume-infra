@@ -131,10 +131,12 @@ The GitHub Actions secrets CI uses:
 | `SENTRY_AUTH_TOKEN` | A Sentry user auth token with `project:admin` and `org:read`, for the projects, their keys and rate limits; an organisation token can't take `project:admin` |
 | `PACKAGES_READ_TOKEN` | The `read:packages` token, handed to Console's Pages build through the Terraform variable `packages_read_token` |
 | `LUME_BOT_APP_ID`, `LUME_BOT_PRIVATE_KEY` | `lume-bot`, for the pull request comments |
+| `ALERT_EMAIL` | The address alerts that aren't urgent are emailed to |
 
 Terraform reads the cluster's credentials from DigitalOcean, so CI holds no kubeconfig. The address
-alerts that aren't urgent are emailed to is the GitHub Actions variable `ALERT_EMAIL`, which you set;
-Terraform reads it as `alert_email`.
+alerts that aren't urgent are emailed to is the GitHub Actions secret `ALERT_EMAIL`, which you set;
+Terraform reads it as `alert_email`, which is sensitive. It is a secret, not a variable, because this
+repo is public: Actions masks a secret in its logs, but prints a variable.
 
 ## The GitHub App
 
@@ -167,7 +169,7 @@ Every Oracle resource is in the compartment `lume`, except the budget, which is 
 | `lume-nodes` | A private subnet, 10.0.10.0/24, where no VNIC can have a public IP; it admits traffic from inside the VCN, and from anywhere only ICMP's "fragmentation needed", for path MTU discovery through the NAT gateway; it leaves through the NAT and service gateways |
 | `lume-cluster` | A basic OKE cluster, which has no control-plane fee, with flannel's overlay network: pods in 10.244.0.0/16, Services in 10.96.0.0/16 |
 | `lume-pool` | One `VM.Standard.A1.Flex` node, arm64, with 2 OCPUs, 12 GB and a 50 GB boot volume, and no SSH key; it may be placed in any of Frankfurt's three availability domains |
-| `lume-budget` | 1 in the tenancy's currency, euros, a month on the whole tenancy; once actual spend reaches it, Oracle emails `ALERT_EMAIL`. Oracle computes spend a few times a day, so the email comes hours after the cost |
+| `lume-budget` | 1 euro, the tenancy's currency, a month on the whole tenancy; once actual spend reaches it, Oracle emails `ALERT_EMAIL`. Oracle computes spend a few times a day, so the email comes hours after the cost |
 
 The Always Free allowance for A1 is 2 OCPUs and 12 GB in all, and 200 GB of block and boot volumes.
 
