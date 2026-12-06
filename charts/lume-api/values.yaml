@@ -2,8 +2,6 @@ image:
   repository: ghcr.io/cantilevr/lume-api
   tag: ""
 
-host: api.lumeserve.com
-
 replicas: 1
 
 # Spring properties by their names in lume-api's docs/configuration.md; the chart turns each into

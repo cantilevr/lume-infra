@@ -41,7 +41,8 @@ flowchart LR
   review -->|merge| int[Integration branch]
   int -->|you fast-forward| main[main]
   main -->|CI: terraform apply| providers[DigitalOcean, Hetzner Cloud, Cloudflare, Grafana, Sentry]
-  main -->|Argo CD syncs| cluster[Cluster]
+  main -->|Argo CD syncs| cluster[Hetzner cluster]
+  main -.->|its own Argo CD syncs, until it goes| docluster[DigitalOcean's cluster]
 ```
 
 - A pull request shows Terraform's plan against production as a comment, and lints the charts.
@@ -126,7 +127,7 @@ The GitHub Actions secrets CI uses:
 | `DIGITALOCEAN_TOKEN` | DigitalOcean's resources: read and write on Kubernetes, databases, load balancers |
 | `HCLOUD_TOKEN` | A read and write API token of the Hetzner Cloud project `lume` |
 | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | The state bucket |
-| `CLOUDFLARE_API_TOKEN` | For `lumeserve.com`: Zone Settings, DNS, SSL and Certificates, all edit; for the account: Cloudflare Pages, Workers R2 Storage and Account API Tokens (the files bucket's keys), edit |
+| `CLOUDFLARE_API_TOKEN` | For `lumeserve.com`: Zone Settings, DNS, SSL and Certificates (which revoked the origin certificate), all edit; for the account: Cloudflare Pages, Workers R2 Storage and Account API Tokens (the files bucket's keys), edit |
 | `GRAFANA_CLOUD_TOKEN` | A Grafana Cloud access policy token that can manage the stack, its alert rules, contact points and synthetic checks, and create Alloy's tokens |
 | `SENTRY_AUTH_TOKEN` | A Sentry user auth token with `project:admin` and `org:read`, for the projects, their keys and rate limits; an organisation token can't take `project:admin` |
 | `PACKAGES_READ_TOKEN` | The `read:packages` token, handed to Console's Pages build through the Terraform variable `packages_read_token` |
