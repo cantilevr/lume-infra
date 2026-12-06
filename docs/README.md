@@ -168,7 +168,8 @@ runs nothing yet.
 | `lume-firewall` | Lets in only TCP 6443, the Kubernetes API, from anywhere, since CI reaches it from GitHub's runners; k3s accepts only a client certificate signed by its client CA. Everything going out is allowed. SSH is closed: opening 22 is a pull request |
 | `lume-admin` | The SSH key in `admin.auto.tfvars`, root's only key |
 
-cloud-init installs k3s once, at the server's first boot, from its install script at the version
+cloud-init installs k3s once, at the server's first boot (retrying the download, and stopping at the first
+failure), from its install script at the version
 pinned in `hetzner.tf`, as `server --disable traefik --disable servicelb`: no ingress controller, no
 load balancer, and k3s's local-path storage on the server's own disk. Terraform ignores later changes
 to the server's user data, image and SSH keys, so none of them replaces it; changing the pinned version
@@ -177,10 +178,17 @@ does not upgrade k3s either.
 Terraform makes k3s's certificate authorities before the server exists, and cloud-init writes them
 into `/var/lib/rancher/k3s/server/tls/`, where k3s takes them instead of generating its own: the server,
 client and request-header CAs, etcd's peer and server CAs (which k3s requires even without etcd), all
-ECDSA and valid 10 years, and the RSA key that signs service account tokens. Terraform also signs an
-admin client certificate (`O=system:masters`) with the client CA, valid a year and renewed by the first
-plan in its last 30 days, and the sensitive output `kubeconfig` holds it. The CAs' keys are in the
-server's user data, so whoever holds `HCLOUD_TOKEN` can read them, as they can the state.
+ECDSA and valid 10 years, and the RSA key that signs service account tokens. Terraform refuses to
+destroy any of them (`prevent_destroy`): the server never sees a new one, since its user data is ignored,
+so a replaced CA would lock Terraform out. Terraform also signs an admin client certificate
+(`O=system:masters`) with the client CA, valid 5 years and renewed by the first apply on `main` in its
+last year, and the sensitive output `kubeconfig` holds it.
+
+The CAs' keys are in the server's user data, which whoever holds `HCLOUD_TOKEN` can read, as they can the
+state, and which Hetzner's metadata service, `169.254.169.254`, serves to the server for its whole life.
+So pods can't reach it: before k3s starts, cloud-init enables `lume-metadata-block`, a systemd unit
+that loads an nftables table of its own, `lume_metadata`, dropping forwarded traffic to that address at
+every boot. The server itself, and a pod on the host network, still reach it.
 
 To use `kubectl` yourself, with the state bucket's keys in your shell:
 `terraform -chdir=terraform output -raw kubeconfig > ~/.kube/lume-hetzner`.
