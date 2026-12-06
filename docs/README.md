@@ -13,7 +13,7 @@ System overview (doc-5); how a version moves from a task to production is in its
 
 | Path | Holds |
 |---|---|
-| `terraform/` | One root module: the DigitalOcean (cluster, database), Cloudflare (DNS, Pages, R2), Grafana Cloud and Sentry resources, and the Kubernetes Secrets Terraform writes. One file per provider's resources |
+| `terraform/` | One root module: the DigitalOcean (cluster, database), Oracle Cloud (cluster, network, budget), Cloudflare (DNS, Pages, R2), Grafana Cloud and Sentry resources, and the Kubernetes Secrets Terraform writes. One file per provider's resources |
 | `terraform/resend.auto.tfvars` | Resend's DNS record values, copied from Resend's domain page; public, so committed |
 | `bootstrap/` | What is run once, by hand, before Argo CD can take over: `apply.sh` installs Argo CD with ksops from the same chart and values as its application, makes the age key's Secret from your copy of the key, applies the repository credential and the root application; `make-repo-secret.sh` writes the repository credential, encrypted; `make-api-secrets.sh` writes `lume-api`'s hand-made secrets, encrypted. The age key itself is never committed |
 | `apps/` | Argo CD's applications, as a Helm chart, following `main`: the root, `lume-root`, which manages itself and reads this folder, and one per chart. Each has two sources: the chart, with its values in `environments/production/<app>/`, and that folder, built by kustomize with ksops |
@@ -40,7 +40,7 @@ flowchart LR
   pr[Pull request] -->|CI: terraform plan, helm lint| review[Review]
   review -->|merge| int[Integration branch]
   int -->|you fast-forward| main[main]
-  main -->|CI: terraform apply| providers[DigitalOcean, Cloudflare, Grafana, Sentry]
+  main -->|CI: terraform apply| providers[DigitalOcean, Oracle Cloud, Cloudflare, Grafana, Sentry]
   main -->|Argo CD syncs| cluster[Cluster]
 ```
 
@@ -124,6 +124,7 @@ The GitHub Actions secrets CI uses:
 | Secret | For |
 |---|---|
 | `DIGITALOCEAN_TOKEN` | DigitalOcean's resources: read and write on Kubernetes, databases, load balancers |
+| `OCI_PRIVATE_KEY` | The private half of the API key of Oracle Cloud's user `terraform`, in the Default identity domain, in the group `terraform`, which a tenancy-wide policy lets manage everything. The tenancy, the user and the key's fingerprint are not secret, so they are in `oracle.tf` |
 | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | The state bucket |
 | `CLOUDFLARE_API_TOKEN` | For `lumeserve.com`: Zone Settings, DNS, SSL and Certificates (the origin certificate), all edit; for the account: Cloudflare Pages, Workers R2 Storage and Account API Tokens (the files bucket's keys), edit |
 | `GRAFANA_CLOUD_TOKEN` | A Grafana Cloud access policy token that can manage the stack, its alert rules, contact points and synthetic checks, and create Alloy's tokens |
@@ -132,7 +133,8 @@ The GitHub Actions secrets CI uses:
 | `LUME_BOT_APP_ID`, `LUME_BOT_PRIVATE_KEY` | `lume-bot`, for the pull request comments |
 
 Terraform reads the cluster's credentials from DigitalOcean, so CI holds no kubeconfig. The address
-alerts that aren't urgent are emailed to is the GitHub Actions variable `ALERT_EMAIL`, which you set.
+alerts that aren't urgent are emailed to is the GitHub Actions variable `ALERT_EMAIL`, which you set;
+Terraform reads it as `alert_email`.
 
 ## The GitHub App
 
@@ -149,6 +151,34 @@ short-lived token from them. It authors:
 | A deployable's version | `lume-infra`, `environments/production/<app>/values.yaml` |
 | A task's status | `lume-backlog` |
 | Landing's fast-forwards | Every repo's `main` |
+
+## Oracle Cloud
+
+lume is moving from DigitalOcean to Oracle Cloud's Always Free allowance, a Pay As You Go tenancy whose
+home region is `eu-frankfurt-1`. Until the move is done both run side by side; the Oracle cluster
+runs nothing yet.
+
+Every Oracle resource is in the compartment `lume`, except the budget, which is the tenancy's.
+
+| Piece | Is |
+|---|---|
+| `lume-vcn` | 10.0.0.0/16, with an internet gateway for the API endpoint, and a NAT gateway and a service gateway (all of Oracle's services in Frankfurt) for the node |
+| `lume-endpoint` | A public subnet, 10.0.0.0/28, for the Kubernetes API: port 6443 is open to anyone, since CI reaches it from GitHub's runners, and Oracle's IAM authenticates every call; the nodes reach it on 6443 and 12250 |
+| `lume-nodes` | A private subnet, 10.0.10.0/24, where no VNIC can have a public IP; it admits traffic only from inside the VCN, and leaves through the NAT and service gateways |
+| `lume-cluster` | A basic OKE cluster, which has no control-plane fee, with flannel's overlay network: pods in 10.244.0.0/16, Services in 10.96.0.0/16 |
+| `lume-pool` | One `VM.Standard.A1.Flex` node, arm64, with 2 OCPUs, 12 GB and a 50 GB boot volume, and no SSH key; it may be placed in any of Frankfurt's three availability domains |
+| `lume-budget` | 1 euro a month on the whole tenancy; once actual spend passes it, Oracle emails `ALERT_EMAIL` |
+
+The Always Free allowance for A1 is 2 OCPUs and 12 GB in all, and 200 GB of block and boot volumes.
+
+The Kubernetes version and the node's image are pinned together in `oracle.tf`: a basic cluster does
+not upgrade itself, so an upgrade is a pull request that changes both, once OKE offers the version.
+To see what OKE offers, output the data source `oci_containerengine_node_pool_option.arm64`'s
+`kubernetes_versions` and `sources` in the pull request and read its plan. A new image applies only
+to nodes created afterwards.
+
+If Oracle has no A1 capacity in Frankfurt, the apply fails at the node pool; re-run the workflow
+later.
 
 ## The database
 
