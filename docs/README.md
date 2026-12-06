@@ -170,7 +170,8 @@ Service (see The tunnel), so nothing needs a load balancer; DigitalOcean's, whic
 more, stays in Terraform until DigitalOcean goes. The database is in the cluster (see The database); DigitalOcean's, which lume-api no longer
 uses, stays until DigitalOcean goes. DigitalOcean's Argo CD, still following `main`, installs
 CloudNativePG there too, but its `lume-db` never starts (DigitalOcean has no `local-path` storage, and
-Terraform writes its Secrets only to the Hetzner cluster), and its `lume-api` can't reach a database.
+Terraform writes its Secrets only to the Hetzner cluster), its `lume-api` can't reach a database, and its `cloudflared` never syncs (no `cloudflared` namespace or
+token there), so no second connector ever joins the tunnel.
 
 | Piece | Is |
 |---|---|
@@ -253,7 +254,7 @@ records.
 
 | Setting | Value |
 |---|---|
-| SSL | Full (strict): Cloudflare reaches an origin over TLS and checks its certificate |
+| SSL | Full (strict): Cloudflare reaches an origin over TLS and checks its certificate. It applies to `app` (Pages) and `files` (R2); `api` comes through the tunnel (see The tunnel) |
 | Always Use HTTPS | On |
 | Minimum TLS version | 1.2 |
 
@@ -275,8 +276,9 @@ cloudflared, two replicas from `charts/cloudflared` with the image's tag pinned 
 `environments/production/cloudflared/values.yaml`, connects out to Cloudflare with the tunnel's token,
 from the Secret `cloudflared-token`; it doesn't update itself (`--no-autoupdate`). Each replica is ready
 once it holds a connection to Cloudflare (`/ready` on its metrics port, 2000), and is restarted when it
-loses it for 30 seconds; it asks for 20m of CPU and 64 Mi, with 128 Mi as its limit. Cloudflare spreads
-requests over the replicas, so the API keeps answering while one restarts. Behind the tunnel, Cloudflare
+loses it for 30 seconds; it asks for 20m of CPU and 64 Mi, with 128 Mi as its limit. Each replica holds
+its own connections, and either one's can carry requests, so the API keeps answering while one restarts.
+It has no service account token, since it never calls Kubernetes. Behind the tunnel, Cloudflare
 still terminates TLS for `api`; the zone's Full (strict) setting no longer applies to it, since no
 origin certificate is involved.
 
