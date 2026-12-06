@@ -165,7 +165,9 @@ Argo CD still follows `main`. Traefik, its Service and the origin certificate ar
 `lume-api`'s Ingress: the Cloudflare tunnel will route `api.lumeserve.com` straight to `lume-api`'s
 Service, so nothing needs a load balancer. Until it does, the `api` record still points at
 DigitalOcean's load balancer, and the public API doesn't answer. The database is in the cluster (see The database); DigitalOcean's, which lume-api no longer
-uses, stays until DigitalOcean goes.
+uses, stays until DigitalOcean goes. DigitalOcean's Argo CD, still following `main`, installs
+CloudNativePG there too, but its `lume-db` never starts (DigitalOcean has no `local-path` storage, and
+Terraform writes its Secrets only to the Hetzner cluster), and its `lume-api` can't reach a database.
 
 | Piece | Is |
 |---|---|
