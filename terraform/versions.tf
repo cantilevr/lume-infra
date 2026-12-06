@@ -10,6 +10,10 @@ terraform {
       source  = "digitalocean/digitalocean"
       version = "~> 2.109"
     }
+    oci = {
+      source  = "oracle/oci"
+      version = "~> 7.32"
+    }
     kubernetes = {
       source  = "hashicorp/kubernetes"
       version = "~> 3.5"

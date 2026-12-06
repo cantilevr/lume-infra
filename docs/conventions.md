@@ -6,7 +6,7 @@ The tools, the rules CI enforces, and how a task here is checked. What every lum
 | Piece | Choice |
 |---|---|
 | Terraform | The current 1.x release, with the providers' versions pinned in `.terraform.lock.hcl` |
-| Providers | DigitalOcean, Cloudflare, Grafana, Sentry, Kubernetes, random, tls |
+| Providers | DigitalOcean, Oracle Cloud, Cloudflare, Grafana, Sentry, Kubernetes, random, tls |
 | Charts | Helm 3 |
 | Secrets | SOPS with age; Argo CD decrypts with ksops |
 | Deploys | Argo CD, app of apps |
