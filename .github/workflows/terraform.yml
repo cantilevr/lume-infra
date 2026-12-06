@@ -14,6 +14,8 @@ env:
   CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
   SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
   TF_VAR_packages_read_token: ${{ secrets.PACKAGES_READ_TOKEN }}
+  TF_VAR_oci_private_key: ${{ secrets.OCI_PRIVATE_KEY }}
+  TF_VAR_alert_email: ${{ vars.ALERT_EMAIL }}
 defaults:
   run:
     working-directory: terraform

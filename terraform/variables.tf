@@ -18,3 +18,14 @@ variable "packages_read_token" {
   type        = string
   sensitive   = true
 }
+
+variable "oci_private_key" {
+  description = "The private half of the Oracle Cloud user terraform's API key"
+  type        = string
+  sensitive   = true
+}
+
+variable "alert_email" {
+  description = "Where alerts that aren't urgent are emailed, the GitHub Actions variable ALERT_EMAIL"
+  type        = string
+}
