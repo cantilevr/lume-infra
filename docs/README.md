@@ -163,7 +163,10 @@ Secrets, and Argo CD, are on the Hetzner cluster, and Terraform no longer touche
 Argo CD still follows `main`. Traefik, its Service and the origin certificate are gone, and so is
 `lume-api`'s Ingress: the Cloudflare tunnel will route `api.lumeserve.com` straight to `lume-api`'s
 Service, so nothing needs a load balancer. Until it does, the `api` record still points at
-DigitalOcean's load balancer, and the public API doesn't answer.
+DigitalOcean's load balancer, and the public API doesn't answer. On the Hetzner cluster, `lume-api`'s
+sync stops at the database grant: its Job can't reach DigitalOcean's database, which admits only
+DigitalOcean's cluster, so Argo CD applies nothing else of `lume-api` until the database moves into the
+cluster.
 
 | Piece | Is |
 |---|---|
