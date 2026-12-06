@@ -148,7 +148,7 @@ resource "hcloud_server" "lume" {
   name               = "lume-server"
   server_type        = "cax21"
   image              = "ubuntu-24.04"
-  location           = "fsn1"
+  location           = "nbg1"
   ssh_keys           = [hcloud_ssh_key.admin.id]
   firewall_ids       = [hcloud_firewall.lume.id]
   backups            = false
