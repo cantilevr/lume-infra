@@ -28,4 +28,5 @@ variable "oci_private_key" {
 variable "alert_email" {
   description = "Where alerts that aren't urgent are emailed, the GitHub Actions variable ALERT_EMAIL"
   type        = string
+  sensitive   = true
 }

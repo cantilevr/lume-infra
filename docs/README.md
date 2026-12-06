@@ -164,10 +164,10 @@ Every Oracle resource is in the compartment `lume`, except the budget, which is 
 |---|---|
 | `lume-vcn` | 10.0.0.0/16, with an internet gateway for the API endpoint, and a NAT gateway and a service gateway (all of Oracle's services in Frankfurt) for the node |
 | `lume-endpoint` | A public subnet, 10.0.0.0/28, for the Kubernetes API: port 6443 is open to anyone, since CI reaches it from GitHub's runners, and Oracle's IAM authenticates every call; the nodes reach it on 6443 and 12250 |
-| `lume-nodes` | A private subnet, 10.0.10.0/24, where no VNIC can have a public IP; it admits traffic only from inside the VCN, and leaves through the NAT and service gateways |
+| `lume-nodes` | A private subnet, 10.0.10.0/24, where no VNIC can have a public IP; it admits traffic from inside the VCN, and from anywhere only ICMP's "fragmentation needed", for path MTU discovery through the NAT gateway; it leaves through the NAT and service gateways |
 | `lume-cluster` | A basic OKE cluster, which has no control-plane fee, with flannel's overlay network: pods in 10.244.0.0/16, Services in 10.96.0.0/16 |
 | `lume-pool` | One `VM.Standard.A1.Flex` node, arm64, with 2 OCPUs, 12 GB and a 50 GB boot volume, and no SSH key; it may be placed in any of Frankfurt's three availability domains |
-| `lume-budget` | 1 euro a month on the whole tenancy; once actual spend passes it, Oracle emails `ALERT_EMAIL` |
+| `lume-budget` | 1 in the tenancy's currency, euros, a month on the whole tenancy; once actual spend reaches it, Oracle emails `ALERT_EMAIL`. Oracle computes spend a few times a day, so the email comes hours after the cost |
 
 The Always Free allowance for A1 is 2 OCPUs and 12 GB in all, and 200 GB of block and boot volumes.
 
@@ -175,10 +175,12 @@ The Kubernetes version and the node's image are pinned together in `oracle.tf`: 
 not upgrade itself, so an upgrade is a pull request that changes both, once OKE offers the version.
 To see what OKE offers, output the data source `oci_containerengine_node_pool_option.arm64`'s
 `kubernetes_versions` and `sources` in the pull request and read its plan. A new image applies only
-to nodes created afterwards.
+to nodes created afterwards. Once OKE stops offering the pinned image, every plan fails until a newer
+one is pinned.
 
 If Oracle has no A1 capacity in Frankfurt, the apply fails at the node pool; re-run the workflow
-later.
+later. The first apply can also fail just after creating the compartment, before Oracle's IAM sees
+it; re-run it.
 
 ## The database
 

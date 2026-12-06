@@ -170,6 +170,17 @@ resource "oci_core_security_list" "nodes" {
     source      = local.vcn_cidr
   }
 
+  ingress_security_rules {
+    description = "Path MTU discovery, for traffic through the NAT gateway"
+    protocol    = "1"
+    source      = "0.0.0.0/0"
+
+    icmp_options {
+      type = 3
+      code = 4
+    }
+  }
+
   egress_security_rules {
     description = "Anywhere, through the NAT and service gateways"
     protocol    = "all"
@@ -268,6 +279,13 @@ resource "oci_containerengine_node_pool" "lume" {
 
     node_pool_pod_network_option_details {
       cni_type = "FLANNEL_OVERLAY"
+    }
+  }
+
+  lifecycle {
+    precondition {
+      condition     = local.node_image_id != null
+      error_message = "OKE no longer offers the image ${local.node_image} for ${local.kubernetes_version}: pin one it offers."
     }
   }
 }
