@@ -1,0 +1,17 @@
+image:
+  repository: ghcr.io/cloudnative-pg/postgresql
+  tag: ""
+
+storage:
+  storageClass: local-path
+  size: 20Gi
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 1Gi
+  limits:
+    memory: 1Gi
+
+parameters:
+  shared_buffers: 256MB

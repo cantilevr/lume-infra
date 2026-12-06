@@ -1,0 +1,28 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cloudnative-pg
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    - repoURL: {{ .Values.cloudnativePg.repoURL }}
+      chart: {{ .Values.cloudnativePg.chart }}
+      targetRevision: {{ .Values.cloudnativePg.version }}
+      helm:
+        releaseName: cnpg
+        valueFiles:
+          - $values/environments/production/cloudnative-pg/values.yaml
+    - repoURL: {{ .Values.repoURL }}
+      targetRevision: {{ .Values.targetRevision }}
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: cnpg-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

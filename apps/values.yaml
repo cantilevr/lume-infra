@@ -5,3 +5,8 @@ argoCd:
   chart: argo-cd
   repoURL: https://argoproj.github.io/argo-helm
   version: 10.20.0
+
+cloudnativePg:
+  chart: cloudnative-pg
+  repoURL: https://cloudnative-pg.github.io/charts
+  version: 0.29.2

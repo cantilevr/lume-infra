@@ -22,6 +22,13 @@ jobs:
             --version "$(yq .argoCd.version apps/values.yaml)" \
             --namespace argocd \
             -f environments/production/argo-cd/values.yaml > /dev/null
+      - name: Render CloudNativePG with production's values
+        run: |
+          helm template cnpg "$(yq .cloudnativePg.chart apps/values.yaml)" \
+            --repo "$(yq .cloudnativePg.repoURL apps/values.yaml)" \
+            --version "$(yq .cloudnativePg.version apps/values.yaml)" \
+            --namespace cnpg-system \
+            -f environments/production/cloudnative-pg/values.yaml > /dev/null
       - name: Lint and render each chart with its production values
         run: |
           for chart in charts/*/; do

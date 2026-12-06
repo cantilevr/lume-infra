@@ -1,0 +1,5 @@
+apiVersion: v2
+name: lume-db
+description: lume's Postgres, run by CloudNativePG
+type: application
+version: 0.1.0
