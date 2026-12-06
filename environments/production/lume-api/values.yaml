@@ -2,7 +2,7 @@ image:
   tag: 1.8.3
 
 config:
-  spring.datasource.url: jdbc:postgresql://private-lume-db-do-user-50067358-0.k.db.ondigitalocean.com:25060/lume?sslmode=require
+  spring.datasource.url: jdbc:postgresql://lume-db-rw:5432/lume?sslmode=require
   lume.email.sender: resend
   lume.email.from: lume <no-reply@lumeserve.com>
   lume.web.sign-in-url: https://app.lumeserve.com/sign-in

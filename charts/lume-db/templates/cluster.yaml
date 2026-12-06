@@ -1,0 +1,38 @@
+{{- if not .Values.image.tag }}
+{{- fail "image.tag is required" }}
+{{- end }}
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: lume-db
+  labels:
+    app.kubernetes.io/name: lume-db
+    app.kubernetes.io/instance: {{ .Release.Name }}
+spec:
+  instances: 1
+  imageName: {{ printf "%s:%s" .Values.image.repository .Values.image.tag | quote }}
+  enableSuperuserAccess: false
+  enablePDB: false
+  storage:
+    storageClass: {{ .Values.storage.storageClass }}
+    size: {{ .Values.storage.size }}
+  resources:
+    {{- toYaml .Values.resources | nindent 4 }}
+  postgresql:
+    parameters:
+      {{- range $name, $value := .Values.parameters }}
+      {{ $name }}: {{ $value | quote }}
+      {{- end }}
+  bootstrap:
+    initdb:
+      database: lume
+      owner: lume_owner
+      secret:
+        name: lume-db-owner
+  managed:
+    roles:
+      - name: lume_app
+        ensure: present
+        login: true
+        passwordSecret:
+          name: lume-db-lume-app

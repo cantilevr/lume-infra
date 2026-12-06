@@ -18,6 +18,10 @@ terraform {
       source  = "hashicorp/kubernetes"
       version = "~> 3.5"
     }
+    random = {
+      source  = "hashicorp/random"
+      version = "~> 3.9"
+    }
     sentry = {
       source  = "jianyuan/sentry"
       version = "~> 0.17"

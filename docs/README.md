@@ -18,7 +18,7 @@ System overview (doc-5); how a version moves from a task to production is in its
 | `terraform/resend.auto.tfvars` | Resend's DNS record values, copied from Resend's domain page; public, so committed |
 | `bootstrap/` | What is run once, by hand, before Argo CD can take over: `apply.sh` installs Argo CD with ksops from the same chart and values as its application, makes the age key's Secret from your copy of the key, applies the repository credential and the root application; `make-repo-secret.sh` writes the repository credential, encrypted; `make-api-secrets.sh` writes `lume-api`'s hand-made secrets, encrypted. The age key itself is never committed |
 | `apps/` | Argo CD's applications, as a Helm chart, following `main`: the root, `lume-root`, which manages itself and reads this folder, and one per chart. Each has two sources: the chart, with its values in `environments/production/<app>/`, and that folder, built by kustomize with ksops |
-| `charts/<app>/` | A Helm chart per app: `lume-api` first, later `lume-cellar` |
+| `charts/<app>/` | A Helm chart per app: `lume-api`, `lume-db` (the database's CloudNativePG `Cluster`), later `lume-cellar` |
 | `environments/production/<app>/values.yaml` | The app's version (its image tag), its configuration, and nothing secret |
 | `environments/production/<app>/secrets.sops.yaml` | The app's hand-made secrets, as Kubernetes Secrets encrypted with SOPS |
 | `environments/production/<app>/kustomization.yaml`, `secret-generator.yaml` | The ksops generator that decrypts `secrets.sops.yaml` when Argo CD syncs |
@@ -30,7 +30,7 @@ values in `environments/production/`:
 | Piece | Does |
 |---|---|
 | Argo CD, with ksops | Syncs the cluster from this repo, decrypting SOPS files |
-| The database grant | A Job in `lume-api`'s chart, an Argo CD PreSync hook, so it runs as `doadmin` on every sync of `lume-api` before its pods change; it grants `lume_owner` `CREATE` on the `lume` database, and changes nothing once granted. It gives up after 10 seconds connecting and 2 minutes in all, and `lume-api`'s automated sync retries a failed sync 5 times, backing off from 30 seconds |
+| CloudNativePG | The operator that runs Postgres (see The database), in `cnpg-system` |
 | Grafana Alloy | From Grafana's Kubernetes monitoring chart: the cluster's, the API's and the database's logs, metrics and traces to Grafana Cloud |
 
 ## How a change reaches production
@@ -96,7 +96,7 @@ keys are only in CI and on your machine.
 
 | Secret | Made by | Reaches the cluster |
 |---|---|---|
-| The database users' passwords (`lume_owner`, `lume_app`) | Terraform, through DigitalOcean's API | A Kubernetes Secret Terraform writes |
+| The database users' passwords (`lume_owner`, `lume_app`) | Terraform (`random_password`) | Kubernetes Secrets Terraform writes: one per user for CloudNativePG, and both in `lume-api-terraform` |
 | The R2 keys for the files bucket | Terraform | A Kubernetes Secret Terraform writes |
 | The Sentry DSN | Terraform, from the Sentry project | A Kubernetes Secret Terraform writes |
 | Grafana Cloud's tokens for Alloy | Terraform | A Kubernetes Secret Terraform writes |
@@ -114,7 +114,8 @@ them; `bootstrap/` creates `argocd`.
 
 | Namespace | Holds | Secrets |
 |---|---|---|
-| `lume` | `lume-api`, and the grant Job | `lume-api-terraform` (database users, R2 keys, Sentry DSN), `lume-api-sops` (Resend key, admin key's hash), `lume-db-admin` (`doadmin`, for the Job only), `ghcr-pull` |
+| `lume` | `lume-api`, and the database `lume-db` | `lume-api-terraform` (database users, R2 keys, Sentry DSN), `lume-api-sops` (Resend key, admin key's hash), `ghcr-pull`, `lume-db-owner` and `lume-db-lume-app` (each user's name and password, for CloudNativePG), and the certificates CloudNativePG makes |
+| `cnpg-system` | CloudNativePG's operator, made by Argo CD | None |
 | `monitoring` | Alloy | `grafana-cloud` (with the database's metrics credentials) |
 | `argocd` | Argo CD, with ksops | `sops-age`; `lume-infra-repo`, the repository credential: `lume-bot`'s App id, installation id and key, so Argo CD can read this private repo, in `environments/production/argo-cd/secrets.sops.yaml` |
 
@@ -163,10 +164,10 @@ Secrets, and Argo CD, are on the Hetzner cluster, and Terraform no longer touche
 Argo CD still follows `main`. Traefik, its Service and the origin certificate are gone, and so is
 `lume-api`'s Ingress: the Cloudflare tunnel will route `api.lumeserve.com` straight to `lume-api`'s
 Service, so nothing needs a load balancer. Until it does, the `api` record still points at
-DigitalOcean's load balancer, and the public API doesn't answer. On the Hetzner cluster, `lume-api`'s
-sync stops at the database grant: its Job can't reach DigitalOcean's database, which admits only
-DigitalOcean's cluster, so Argo CD applies nothing else of `lume-api` until the database moves into the
-cluster.
+DigitalOcean's load balancer, and the public API doesn't answer. The database is in the cluster (see The database); DigitalOcean's, which lume-api no longer
+uses, stays until DigitalOcean goes. DigitalOcean's Argo CD, still following `main`, installs
+CloudNativePG there too, but its `lume-db` never starts (DigitalOcean has no `local-path` storage, and
+Terraform writes its Secrets only to the Hetzner cluster), and its `lume-api` can't reach a database.
 
 | Piece | Is |
 |---|---|
@@ -201,11 +202,26 @@ To use `kubectl` yourself, with the state bucket's keys in your shell:
 
 ## The database
 
-`lume-db` is DigitalOcean's managed Postgres 18, one `db-s-1vcpu-1gb` node in `ams3`, in the cluster's VPC.
-Terraform creates the `lume` database and its two users, `lume_owner` and `lume_app`, through
-DigitalOcean's API, and writes `doadmin`'s credentials into a Secret only the grant Job reads. Flyway, running as `lume_owner` when the API starts, creates the schemas and
-grants `lume_app` what `lume-api`'s `patterns/tenancy.md` says. The database accepts connections only
-from the cluster.
+`lume-db` is Postgres 18, one instance in the cluster, run by CloudNativePG: the operator is the
+application `cloudnative-pg`, from its upstream chart, and the database is the application `lume-db`,
+a CloudNativePG `Cluster` from `charts/lume-db`, with its image's tag in
+`environments/production/lume-db/values.yaml`, where Renovate proposes upgrades. Its data is on k3s's
+local-path storage, on the server's own disk: if the server is lost, so is the data, until it comes back
+from backups. It asks for 250m of CPU and 1 Gi, with 1 Gi as its memory limit, and `shared_buffers` is
+256 MB. With one instance there is no PodDisruptionBudget (`enablePDB: false`), which would keep the
+node from being drained.
+
+At its first start, CloudNativePG creates the `lume` database, owned by `lume_owner`, with the name and
+password in `lume-db-owner`; it keeps the role `lume_app`, which can log in, with those in
+`lume-db-lume-app`. Terraform generates both passwords, and a change to either Secret reaches Postgres
+(`cnpg.io/reload`). No superuser can log in (`enableSuperuserAccess: false`), and no Secret holds one.
+Flyway, running as `lume_owner` when the API starts, creates the schemas and grants `lume_app` what
+`lume-api`'s `patterns/tenancy.md` says; as the database's owner, `lume_owner` can create schemas
+without a grant. The API reaches it at `lume-db-rw:5432`, over TLS with CloudNativePG's own certificate,
+which it doesn't verify (`sslmode=require`).
+
+DigitalOcean's managed database, `lume-db` too, one `db-s-1vcpu-1gb` node in `ams3`, with its users, is
+still in Terraform, unused, until DigitalOcean goes.
 
 ## lume-api's configuration
 
