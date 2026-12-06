@@ -1,0 +1,5 @@
+apiVersion: v2
+name: cloudflared
+description: The Cloudflare tunnel's connector, which brings the public hostnames to their Services
+type: application
+version: 0.1.0
