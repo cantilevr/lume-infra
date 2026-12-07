@@ -20,3 +20,8 @@ barmanCloud:
   chart: plugin-barman-cloud
   repoURL: https://cloudnative-pg.github.io/charts
   version: 0.9.0
+
+k8sMonitoring:
+  chart: k8s-monitoring
+  repoURL: https://grafana.github.io/helm-charts
+  version: 4.6.2

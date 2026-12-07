@@ -1,0 +1,142 @@
+cluster:
+  name: lume
+
+destinations:
+  grafana-cloud-metrics:
+    type: prometheus
+    urlFrom: convert.nonsensitive(remote.kubernetes.secret.grafana_cloud_metrics.data["prometheus_url"])
+    auth:
+      type: basic
+      usernameKey: prometheus_user
+      passwordKey: token
+    secret:
+      create: false
+      name: grafana-cloud
+  grafana-cloud-logs:
+    type: loki
+    urlFrom: convert.nonsensitive(remote.kubernetes.secret.grafana_cloud_logs.data["loki_url"])
+    auth:
+      type: basic
+      usernameKey: loki_user
+      passwordKey: token
+    secret:
+      create: false
+      name: grafana-cloud
+  grafana-cloud-traces:
+    type: otlp
+    protocol: http
+    urlFrom: convert.nonsensitive(remote.kubernetes.secret.grafana_cloud_traces.data["otlp_url"])
+    auth:
+      type: basic
+      usernameKey: otlp_user
+      passwordKey: token
+    secret:
+      create: false
+      name: grafana-cloud
+    metrics:
+      enabled: false
+    logs:
+      enabled: false
+    traces:
+      enabled: true
+
+collectors:
+  alloy:
+    presets: [clustered, daemonset, filesystem-log-reader, otel-receiver]
+    alloy:
+      resources:
+        requests:
+          cpu: 100m
+          memory: 256Mi
+        limits:
+          memory: 512Mi
+    rbac:
+      rules:
+        - apiGroups: ["", "discovery.k8s.io", "networking.k8s.io"]
+          resources: ["endpoints", "endpointslices", "ingresses", "pods", "services"]
+          verbs: ["get", "list", "watch"]
+        - apiGroups: [""]
+          resources: ["pods", "pods/log", "namespaces", "events"]
+          verbs: ["get", "list", "watch"]
+        - apiGroups: ["apps", "extensions"]
+          resources: ["replicasets"]
+          verbs: ["get", "list", "watch"]
+
+alloy-operator:
+  waitForAlloyRemoval:
+    enabled: false
+  resources:
+    requests:
+      cpu: 10m
+      memory: 64Mi
+    limits:
+      memory: 128Mi
+
+telemetryServices:
+  kube-state-metrics:
+    deploy: true
+    resources:
+      requests:
+        cpu: 10m
+        memory: 64Mi
+      limits:
+        memory: 128Mi
+  node-exporter:
+    deploy: true
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        memory: 64Mi
+
+clusterMetrics:
+  enabled: true
+
+hostMetrics:
+  enabled: true
+  linuxHosts:
+    enabled: true
+
+annotationAutodiscovery:
+  enabled: true
+
+podLogsViaLoki:
+  enabled: true
+
+nodeLogs:
+  enabled: true
+  journal:
+    units: [k3s.service]
+
+applicationObservability:
+  enabled: true
+  receivers:
+    otlp:
+      http:
+        enabled: true
+
+extraObjects:
+  - apiVersion: rbac.authorization.k8s.io/v1
+    kind: Role
+    metadata:
+      name: k8s-monitoring-alloy-grafana-cloud
+      namespace: monitoring
+    rules:
+      - apiGroups: [""]
+        resources: ["secrets"]
+        resourceNames: ["grafana-cloud"]
+        verbs: ["get", "list", "watch"]
+  - apiVersion: rbac.authorization.k8s.io/v1
+    kind: RoleBinding
+    metadata:
+      name: k8s-monitoring-alloy-grafana-cloud
+      namespace: monitoring
+    roleRef:
+      apiGroup: rbac.authorization.k8s.io
+      kind: Role
+      name: k8s-monitoring-alloy-grafana-cloud
+    subjects:
+      - kind: ServiceAccount
+        name: k8s-monitoring-alloy
+        namespace: monitoring

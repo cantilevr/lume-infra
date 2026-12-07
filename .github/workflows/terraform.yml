@@ -12,6 +12,7 @@ env:
   AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
   HCLOUD_TOKEN: ${{ secrets.HCLOUD_TOKEN }}
   CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+  GRAFANA_CLOUD_ACCESS_POLICY_TOKEN: ${{ secrets.GRAFANA_CLOUD_TOKEN }}
   SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
   TF_VAR_packages_read_token: ${{ secrets.PACKAGES_READ_TOKEN }}
   TF_VAR_alert_email: ${{ secrets.ALERT_EMAIL }}
