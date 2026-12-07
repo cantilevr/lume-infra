@@ -13,7 +13,7 @@ System overview (doc-5); how a version moves from a task to production is in its
 
 | Path | Holds |
 |---|---|
-| `terraform/` | One root module: the DigitalOcean (cluster, database), Hetzner Cloud (server, firewall, k3s's certificates), Cloudflare (DNS, Pages, R2), Grafana Cloud and Sentry resources, and the Kubernetes Secrets Terraform writes. One file per provider's resources |
+| `terraform/` | One root module: the Hetzner Cloud (server, firewall, k3s's certificates), Cloudflare (DNS, Pages, R2), Grafana Cloud and Sentry resources, and the Kubernetes Secrets Terraform writes. One file per provider's resources |
 | `terraform/admin.auto.tfvars` | The public SSH key allowed into the Hetzner server; public, so committed |
 | `terraform/resend.auto.tfvars` | Resend's DNS record values, copied from Resend's domain page; public, so committed |
 | `bootstrap/` | What is run once, by hand, before Argo CD can take over: `apply.sh` installs Argo CD with ksops from the same chart and values as its application, makes the age key's Secret from your copy of the key, applies the repository credential and the root application; `make-repo-secret.sh` writes the repository credential, encrypted; `make-api-secrets.sh` writes `lume-api`'s hand-made secrets, encrypted. The age key itself is never committed |
@@ -43,9 +43,8 @@ flowchart LR
   pr[Pull request] -->|CI: terraform plan, helm lint| review[Review]
   review -->|merge| int[Integration branch]
   int -->|you fast-forward| main[main]
-  main -->|CI: terraform apply| providers[DigitalOcean, Hetzner Cloud, Cloudflare, Grafana, Sentry]
+  main -->|CI: terraform apply| providers[Hetzner Cloud, Cloudflare, Grafana, Sentry]
   main -->|Argo CD syncs| cluster[Hetzner cluster]
-  main -.->|its own Argo CD syncs, until it goes| docluster[DigitalOcean's cluster]
 ```
 
 - A pull request shows Terraform's plan against production as a comment, and lints the charts.
@@ -105,7 +104,6 @@ keys are only in CI and on your machine.
 | The Sentry DSN | Terraform, from the Sentry project | A Kubernetes Secret Terraform writes |
 | Grafana Cloud's tokens for Alloy | Terraform | A Kubernetes Secret Terraform writes |
 | The tunnel's token | Terraform, from Cloudflare | `cloudflared-token`, a Kubernetes Secret Terraform writes |
-| The database's metrics credentials | Terraform, from DigitalOcean | Into `grafana-cloud`, for Alloy to read the database's metrics address |
 | The Resend API key | You, in Resend | `secrets.sops.yaml` |
 | The admin API key's hash | You: the key goes in your shell's `LUME_API_KEY`; its SHA-256, in lowercase hex, here | `secrets.sops.yaml` |
 | The pull secret for GitHub's container registry | You: a token with `read:packages` | `secrets.sops.yaml` |
@@ -123,7 +121,7 @@ them; `bootstrap/` creates `argocd`.
 | `cnpg-system` | CloudNativePG's operator and its Barman Cloud plugin, made by Argo CD | The plugin's certificates, from cert-manager |
 | `cert-manager` | cert-manager, made by Argo CD | Its own |
 | `cloudflared` | cloudflared | `cloudflared-token` |
-| `monitoring` | Alloy | `grafana-cloud` (with the database's metrics credentials) |
+| `monitoring` | Alloy | `grafana-cloud` |
 | `argocd` | Argo CD, with ksops | `sops-age`; `lume-infra-repo`, the repository credential: `lume-bot`'s App id, installation id and key, so Argo CD can read this private repo, in `environments/production/argo-cd/secrets.sops.yaml` |
 
 ## Credentials
@@ -132,7 +130,7 @@ The GitHub Actions secrets CI uses:
 
 | Secret | For |
 |---|---|
-| `DIGITALOCEAN_TOKEN` | DigitalOcean's resources: read and write on Kubernetes, databases, load balancers |
+| `DIGITALOCEAN_TOKEN` | Nothing any more: the provider is still loaded until the second pull request of LUME-94 removes it |
 | `HCLOUD_TOKEN` | A read and write API token of the Hetzner Cloud project `lume` |
 | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | The state bucket |
 | `CLOUDFLARE_API_TOKEN` | For `lumeserve.com`: Zone Settings, DNS, SSL and Certificates (which revoked the origin certificate), all edit; for the account: Cloudflare Pages, Workers R2 Storage and Account API Tokens (the files bucket's keys), and Cloudflare Tunnel, edit |
@@ -165,17 +163,11 @@ short-lived token from them. It authors:
 
 ## Hetzner Cloud
 
-lume is moving from DigitalOcean to one Hetzner Cloud server running k3s, in the project `lume`, which
-you made by hand (One-time steps). Until the move is done both run side by side: Terraform's namespaces and
-Secrets, and Argo CD, are on the Hetzner cluster, and Terraform no longer touches DigitalOcean's, whose
-Argo CD still follows `main`. Traefik, its Service and the origin certificate are gone, and so is
-`lume-api`'s Ingress: the Cloudflare tunnel routes `api.lumeserve.com` straight to `lume-api`'s
-Service (see The tunnel), so nothing needs a load balancer; DigitalOcean's, which nothing reaches any
-more, stays in Terraform until DigitalOcean goes. The database is in the cluster (see The database); DigitalOcean's, which lume-api no longer
-uses, stays until DigitalOcean goes. DigitalOcean's Argo CD, still following `main`, installs
-CloudNativePG there too, but its `lume-db` never starts (DigitalOcean has no `local-path` storage, and
-Terraform writes its Secrets only to the Hetzner cluster), its `lume-api` can't reach a database, its cert-manager, Barman Cloud plugin and backups archive nothing (no `lume-db-backups` Secret there), and its `cloudflared` never syncs (no `cloudflared` namespace or
-token there), so no second connector ever joins the tunnel.
+lume runs on one Hetzner Cloud server running k3s, in the project `lume`, which you made by hand
+(One-time steps). There is no load balancer and no Ingress: the Cloudflare tunnel routes
+`api.lumeserve.com` straight to `lume-api`'s Service (see The tunnel). DigitalOcean, where lume ran
+before, is gone from Terraform; until its provider and `DIGITALOCEAN_TOKEN` go too, in a second pull
+request of the same task, Terraform still loads the provider, with nothing left for it to manage.
 
 | Piece | Is |
 |---|---|
@@ -248,9 +240,6 @@ To restore, create a new `Cluster` that bootstraps from the backups (`bootstrap.
 `lume-db-backups` as an external cluster through the plugin, `serverName: lume-db`), and point the API
 at it. The new cluster has no WAL archiver until one is configured, and then under another `serverName`,
 so its history never mixes with `lume-db`'s in the bucket.
-
-DigitalOcean's managed database, `lume-db` too, one `db-s-1vcpu-1gb` node in `ams3`, with its users, is
-still in Terraform, unused, until DigitalOcean goes.
 
 ## lume-api's configuration
 
