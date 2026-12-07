@@ -15,3 +15,10 @@ resources:
 
 parameters:
   shared_buffers: 256MB
+
+backups:
+  bucket: ""
+  endpoint: ""
+  secret: lume-db-backups
+  retention: 7d
+  schedule: "0 0 3 * * *"

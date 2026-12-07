@@ -1,3 +1,7 @@
 image:
   repository: ghcr.io/cloudnative-pg/postgresql
   tag: 18.7-standard-trixie
+
+backups:
+  bucket: lume-db-backups
+  endpoint: https://eb8ff1aa6ee6b3d8f491b09af22e8f6c.eu.r2.cloudflarestorage.com

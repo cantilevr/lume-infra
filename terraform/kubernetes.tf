@@ -83,6 +83,19 @@ resource "kubernetes_secret_v1" "db_app" {
   }
 }
 
+resource "kubernetes_secret_v1" "db_backups" {
+  metadata {
+    name      = "lume-db-backups"
+    namespace = kubernetes_namespace_v1.lume.metadata[0].name
+  }
+
+  data = {
+    ACCESS_KEY_ID     = cloudflare_account_token.db_backups.id
+    ACCESS_SECRET_KEY = sha256(cloudflare_account_token.db_backups.value)
+    REGION            = "auto"
+  }
+}
+
 resource "kubernetes_secret_v1" "lume_api" {
   metadata {
     name      = "lume-api-terraform"

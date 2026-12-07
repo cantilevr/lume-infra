@@ -1,0 +1,16 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: lume-db-nightly
+  labels:
+    app.kubernetes.io/name: lume-db
+    app.kubernetes.io/instance: {{ .Release.Name }}
+spec:
+  cluster:
+    name: lume-db
+  schedule: {{ .Values.backups.schedule | quote }}
+  immediate: true
+  backupOwnerReference: self
+  method: plugin
+  pluginConfiguration:
+    name: barman-cloud.cloudnative-pg.io
