@@ -335,7 +335,7 @@ Sentry's release is the commit, which Pages gives every build as `CF_PAGES_COMMI
 Grafana Cloud's stack `vividcow650`, in its EU region, was made by hand (One-time steps); Terraform reads
 it by its slug, and its name can't change on the free plan. Terraform makes the access policy
 `lume-alloy`, which can only write metrics, logs and traces to that stack, and a token for it, and writes
-into `grafana-cloud`, in `monitoring`, the stack's Prometheus remote write, Loki push and OTLP addresses,
+into `grafana-cloud`, in `monitoring`, the stack's Prometheus remote write, Loki push and OTLP (`/otlp`) addresses,
 each one's user, and the token. The provider takes CI's `GRAFANA_CLOUD_TOKEN` as
 `GRAFANA_CLOUD_ACCESS_POLICY_TOKEN`.
 
@@ -354,7 +354,7 @@ collector:
 | Collects | How | Sends to |
 |---|---|---|
 | The node's and the pods' metrics | The kubelet, cAdvisor, kube-state-metrics and Node Exporter, with the chart's default lists of metrics to keep, every minute | Prometheus |
-| The API's and the database's metrics | Any pod annotated `k8s.grafana.com/scrape: "true"`, at the port and path its annotations name: `lume-api` at 8081, `/actuator/prometheus`; `lume-db`, through CloudNativePG's `inheritedMetadata`, at its exporter's 9187 on the `postgres` container | Prometheus |
+| The API's and the database's metrics | Any pod annotated `k8s.grafana.com/scrape: "true"`, at the port and path its annotations name, with no token (the chart would send Alloy's service account token, which the API reads as a session and refuses): `lume-api` at 8081, `/actuator/prometheus`; `lume-db`, through CloudNativePG's `inheritedMetadata`, at its exporter's 9187 on the `postgres` container | Prometheus |
 | Every pod's logs | Their files under `/var/log/pods`, new lines only | Loki |
 | The node's logs | k3s's unit in the journal | Loki |
 | The API's traces | OTLP over HTTP on port 4318 of the Service `k8s-monitoring-alloy`, which `lume-api`'s `values.yaml` points `management.opentelemetry.tracing.export.otlp.endpoint` at | The OTLP gateway |
