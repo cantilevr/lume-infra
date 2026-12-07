@@ -45,7 +45,7 @@ resource "kubernetes_secret_v1" "grafana_cloud" {
     prometheus_user = data.grafana_cloud_stack.lume.prometheus_user_id
     loki_url        = "${data.grafana_cloud_stack.lume.logs_url}/loki/api/v1/push"
     loki_user       = data.grafana_cloud_stack.lume.logs_user_id
-    otlp_url        = data.grafana_cloud_stack.lume.otlp_url
+    otlp_url        = "${data.grafana_cloud_stack.lume.otlp_url}/otlp"
     otlp_user       = data.grafana_cloud_stack.lume.id
     token           = grafana_cloud_access_policy_token.alloy.token
   }
