@@ -135,7 +135,7 @@ The GitHub Actions secrets CI uses:
 | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | The state bucket |
 | `CLOUDFLARE_API_TOKEN` | For `lumeserve.com`: Zone Settings, DNS, SSL and Certificates (which revoked the origin certificate), all edit; for the account: Cloudflare Pages, Workers R2 Storage and Account API Tokens (the files bucket's keys), and Cloudflare Tunnel, edit |
 | `GRAFANA_CLOUD_TOKEN` | A Grafana Cloud access policy token that can read the stack, create access policies and their tokens (Alloy's, synthetic monitoring's), and create the stack's service account `lume-terraform`, which manages the alerts (see Alerts) |
-| `SENTRY_AUTH_TOKEN` | A Sentry user auth token with `project:admin` and `org:read`, for the projects, their keys and rate limits; an organisation token can't take `project:admin` |
+| `SENTRY_AUTH_TOKEN` | A Sentry user auth token with `project:admin`, `org:read` and `alerts:write`, for the projects, their keys and rate limits, and the alerts; an organisation token can't take `project:admin` |
 | `PACKAGES_READ_TOKEN` | The `read:packages` token, handed to Console's Pages build through the Terraform variable `packages_read_token` |
 | `LUME_BOT_APP_ID`, `LUME_BOT_PRIVATE_KEY` | `lume-bot`, for the pull request comments |
 | `ALERT_EMAIL` | The address alerts that aren't urgent are emailed to |
@@ -376,8 +376,11 @@ which publishes its results through the access policy `lume-synthetic-monitoring
   notification rule, a push from the IRM app.
 - **The notification policy**: every alert is emailed; one labelled `level=urgent` also goes to
   `lume-urgent`.
-- **The rules**, in the folder `lume`, evaluated every minute, in two groups named after their `level`.
-  A rule with no data is OK, and one whose query fails emails a `DatasourceError`.
+- **The rules**, in the folder `lume-alerts`, evaluated every minute, in two groups, `lume-urgent` and
+  `lume-email`, after their `level`. A rule with no data is OK. One whose query fails raises a
+  `DatasourceError` with the rule's labels, so it goes where the rule would: an urgent rule's pages too.
+- `grafana.stack` authenticates with `lume-terraform`'s token from Terraform's state: revoking or
+  replacing that token outside Terraform breaks every plan until a targeted apply makes a new one.
 
 | Rule | Level | Fires when | Reads |
 |---|---|---|---|

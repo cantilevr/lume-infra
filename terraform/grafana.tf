@@ -80,6 +80,7 @@ locals {
   prometheus       = "grafanacloud-prom"
   usage            = "grafanacloud-usage"
   api_health_check = "lume-api-health"
+  failed_runs      = "lume_job_run_seconds_count{outcome=\"failed\"}"
   root_filesystem  = "mountpoint=\"/\", fstype!~\"tmpfs|overlay\""
   free_tier_used   = "max(last_over_time(grafanacloud_org_%s[7d])) / max(last_over_time(grafanacloud_org_%s[7d]))"
   urgent_rules = {
@@ -128,7 +129,7 @@ locals {
       summary   = "An event's delivery to {{ $labels.listener }} has failed 10 times"
     }
     "A job failed" = {
-      expr      = "sum by (job) (increase(lume_job_run_seconds_count{outcome=\"failed\"}[10m])) or count by (job) (lume_job_run_seconds_count{outcome=\"failed\"} unless lume_job_run_seconds_count{outcome=\"failed\"} offset 10m)"
+      expr      = "sum by (job) ((${local.failed_runs} unless ${local.failed_runs} offset 10m) or increase(${local.failed_runs}[10m]))"
       op        = "gt"
       threshold = 0
       for       = "0s"
@@ -288,13 +289,13 @@ resource "grafana_notification_policy" "lume" {
 
 resource "grafana_folder" "lume" {
   provider = grafana.stack
-  title    = "lume"
+  title    = "lume-alerts"
 }
 
 resource "grafana_rule_group" "lume" {
   for_each         = local.rule_groups
   provider         = grafana.stack
-  name             = each.key
+  name             = "lume-${each.key}"
   folder_uid       = grafana_folder.lume.uid
   interval_seconds = 60
 
