@@ -6,10 +6,6 @@ terraform {
       source  = "cloudflare/cloudflare"
       version = "~> 5.29"
     }
-    digitalocean = {
-      source  = "digitalocean/digitalocean"
-      version = "~> 2.109"
-    }
     hcloud = {
       source  = "hetznercloud/hcloud"
       version = "~> 1.71"
