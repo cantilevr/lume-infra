@@ -10,6 +10,10 @@ metadata:
     app.kubernetes.io/instance: {{ .Release.Name }}
 spec:
   instances: 1
+  inheritedMetadata:
+    annotations:
+      k8s.grafana.com/scrape: "true"
+      k8s.grafana.com/metrics.portNumber: "9187"
   imageName: {{ printf "%s:%s" .Values.image.repository .Values.image.tag | quote }}
   enableSuperuserAccess: false
   enablePDB: false

@@ -6,6 +6,10 @@ terraform {
       source  = "cloudflare/cloudflare"
       version = "~> 5.29"
     }
+    grafana = {
+      source  = "grafana/grafana"
+      version = "~> 4.57"
+    }
     hcloud = {
       source  = "hetznercloud/hcloud"
       version = "~> 1.71"

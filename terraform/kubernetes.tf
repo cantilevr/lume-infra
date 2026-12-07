@@ -34,6 +34,23 @@ resource "kubernetes_secret_v1" "cloudflared_token" {
   }
 }
 
+resource "kubernetes_secret_v1" "grafana_cloud" {
+  metadata {
+    name      = "grafana-cloud"
+    namespace = kubernetes_namespace_v1.monitoring.metadata[0].name
+  }
+
+  data = {
+    prometheus_url  = data.grafana_cloud_stack.lume.prometheus_remote_write_endpoint
+    prometheus_user = data.grafana_cloud_stack.lume.prometheus_user_id
+    loki_url        = "${data.grafana_cloud_stack.lume.logs_url}/loki/api/v1/push"
+    loki_user       = data.grafana_cloud_stack.lume.logs_user_id
+    otlp_url        = data.grafana_cloud_stack.lume.otlp_url
+    otlp_user       = data.grafana_cloud_stack.lume.id
+    token           = grafana_cloud_access_policy_token.alloy.token
+  }
+}
+
 resource "random_password" "db_owner" {
   length  = 32
   special = false

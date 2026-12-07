@@ -34,7 +34,7 @@ values in `environments/production/`:
 | The Barman Cloud plugin | CloudNativePG's plugin that backs the database up to R2 (see The database), in `cnpg-system`, next to the operator |
 | cert-manager | Issues the certificates the plugin and the operator talk over, with the plugin chart's own self-signed issuer, in `cert-manager` |
 | cloudflared | The Cloudflare tunnel's connector (see The tunnel), from `charts/cloudflared`, in `cloudflared` |
-| Grafana Alloy | From Grafana's Kubernetes monitoring chart: the cluster's, the API's and the database's logs, metrics and traces to Grafana Cloud |
+| Grafana Alloy | From Grafana's Kubernetes monitoring chart, in `monitoring`: the cluster's, the API's and the database's logs, metrics and traces to Grafana Cloud (see Monitoring) |
 
 ## How a change reaches production
 
@@ -102,7 +102,7 @@ keys are only in CI and on your machine.
 | The R2 keys for the files bucket | Terraform | A Kubernetes Secret Terraform writes |
 | The R2 keys for the database's backups | Terraform | `lume-db-backups`, a Kubernetes Secret Terraform writes |
 | The Sentry DSN | Terraform, from the Sentry project | A Kubernetes Secret Terraform writes |
-| Grafana Cloud's tokens for Alloy | Terraform | A Kubernetes Secret Terraform writes |
+| Grafana Cloud's token for Alloy | Terraform | `grafana-cloud`, a Kubernetes Secret Terraform writes |
 | The tunnel's token | Terraform, from Cloudflare | `cloudflared-token`, a Kubernetes Secret Terraform writes |
 | The Resend API key | You, in Resend | `secrets.sops.yaml` |
 | The admin API key's hash | You: the key goes in your shell's `LUME_API_KEY`; its SHA-256, in lowercase hex, here | `secrets.sops.yaml` |
@@ -249,7 +249,7 @@ the variables already named that way, such as `LUME_ADMIN_APIKEYHASH`.
 
 | From | Settings |
 |---|---|
-| `values.yaml` | `lume.email.sender`, `lume.email.from`, `lume.web.sign-in-url`, `lume.web.allowed-origin`, `lume.web.cookie-domain`, `lume.files.bucket`, `lume.files.endpoint`, `lume.files.public-base-url`, `sentry.environment`, `management.otlp.tracing.endpoint`, `spring.datasource.url` |
+| `values.yaml` | `lume.email.sender`, `lume.email.from`, `lume.web.sign-in-url`, `lume.web.allowed-origin`, `lume.web.cookie-domain`, `lume.files.bucket`, `lume.files.endpoint`, `lume.files.public-base-url`, `sentry.environment`, `management.opentelemetry.tracing.export.otlp.endpoint`, `spring.datasource.url` |
 | Terraform's Secret | `spring.datasource.username`, `spring.datasource.password`, `spring.flyway.user`, `spring.flyway.password`, `lume.files.access-key-id`, `lume.files.secret-access-key`, `sentry.dsn` |
 | `secrets.sops.yaml` | `lume.email.resend-api-key`, `lume.admin.api-key-hash` |
 
@@ -328,6 +328,30 @@ branch or pull request gets a preview build at Cloudflare's own address.
 | `pnpm_config__auth` | A secret, `{"https://npm.pkg.github.com":{"@cantilevr":{"authToken":"<the read:packages token>"}}}`, so pnpm installs `@cantilevr` packages: pnpm reads registry tokens from the environment, never from the repo's `.npmrc` | The same |
 
 Sentry's release is the commit, which Pages gives every build as `CF_PAGES_COMMIT_SHA`.
+
+## Monitoring
+
+Grafana Cloud's stack `vividcow650`, in its EU region, was made by hand (One-time steps); Terraform reads
+it by its slug, and its name can't change on the free plan. Terraform makes the access policy
+`lume-alloy`, which can only write metrics, logs and traces to that stack, and a token for it, and writes
+into `grafana-cloud`, in `monitoring`, the stack's Prometheus remote write, Loki push and OTLP addresses,
+each one's user, and the token. The provider takes CI's `GRAFANA_CLOUD_TOKEN` as
+`GRAFANA_CLOUD_ACCESS_POLICY_TOKEN`.
+
+The application `k8s-monitoring` installs Grafana's Kubernetes monitoring chart, at the version in
+`apps/values.yaml`, with its values in `environments/production/k8s-monitoring/values.yaml`. It runs the
+Alloy Operator, kube-state-metrics, Node Exporter, and one Alloy collector, `alloy`, a DaemonSet (so one
+pod on the one node) asking for 100m of CPU and 128 Mi, with 512 Mi as its memory limit. That collector:
+
+| Collects | How | Sends to |
+|---|---|---|
+| The node's and the pods' metrics | The kubelet, cAdvisor, kube-state-metrics and Node Exporter, with the chart's default lists of metrics to keep, every minute | Prometheus |
+| The API's and the database's metrics | Any pod annotated `k8s.grafana.com/scrape: "true"`, at the port and path its annotations name: `lume-api` at 8081, `/actuator/prometheus`; `lume-db`, through CloudNativePG's `inheritedMetadata`, at its exporter's 9187 | Prometheus |
+| Every pod's logs | Their files under `/var/log/pods`, new lines only | Loki |
+| The node's logs | k3s's unit in the journal | Loki |
+| The API's traces | OTLP over HTTP on port 4318 of the Service `k8s-monitoring-alloy`, which `lume-api`'s `values.yaml` points `management.opentelemetry.tracing.export.otlp.endpoint` at | The OTLP gateway |
+
+A new app's metrics are scraped by annotating its pods the same way.
 
 ## Sentry
 

@@ -12,3 +12,4 @@ config:
   lume.files.endpoint: https://eb8ff1aa6ee6b3d8f491b09af22e8f6c.eu.r2.cloudflarestorage.com
   lume.files.public-base-url: https://files.lumeserve.com
   sentry.environment: production
+  management.opentelemetry.tracing.export.otlp.endpoint: http://k8s-monitoring-alloy.monitoring.svc.cluster.local:4318/v1/traces

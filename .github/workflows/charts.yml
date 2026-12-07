@@ -43,6 +43,13 @@ jobs:
             --version "$(yq .barmanCloud.version apps/values.yaml)" \
             --namespace cnpg-system \
             -f environments/production/plugin-barman-cloud/values.yaml > /dev/null
+      - name: Render Grafana's Kubernetes monitoring with production's values
+        run: |
+          helm template k8s-monitoring "$(yq .k8sMonitoring.chart apps/values.yaml)" \
+            --repo "$(yq .k8sMonitoring.repoURL apps/values.yaml)" \
+            --version "$(yq .k8sMonitoring.version apps/values.yaml)" \
+            --namespace monitoring \
+            -f environments/production/k8s-monitoring/values.yaml > /dev/null
       - name: Lint and render each chart with its production values
         run: |
           for chart in charts/*/; do

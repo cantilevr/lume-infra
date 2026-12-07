@@ -21,6 +21,10 @@ spec:
     metadata:
       labels:
         {{- include "lume-api.labels" . | nindent 8 }}
+      annotations:
+        k8s.grafana.com/scrape: "true"
+        k8s.grafana.com/metrics.portNumber: "8081"
+        k8s.grafana.com/metrics.path: /actuator/prometheus
     spec:
       imagePullSecrets:
         - name: ghcr-pull
