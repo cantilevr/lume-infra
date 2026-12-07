@@ -10,3 +10,13 @@ cloudnativePg:
   chart: cloudnative-pg
   repoURL: https://cloudnative-pg.github.io/charts
   version: 0.29.2
+
+certManager:
+  chart: cert-manager
+  repoURL: https://charts.jetstack.io
+  version: v1.21.3
+
+barmanCloud:
+  chart: plugin-barman-cloud
+  repoURL: https://cloudnative-pg.github.io/charts
+  version: 0.9.0

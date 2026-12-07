@@ -29,6 +29,20 @@ jobs:
             --version "$(yq .cloudnativePg.version apps/values.yaml)" \
             --namespace cnpg-system \
             -f environments/production/cloudnative-pg/values.yaml > /dev/null
+      - name: Render cert-manager with production's values
+        run: |
+          helm template cert-manager "$(yq .certManager.chart apps/values.yaml)" \
+            --repo "$(yq .certManager.repoURL apps/values.yaml)" \
+            --version "$(yq .certManager.version apps/values.yaml)" \
+            --namespace cert-manager \
+            -f environments/production/cert-manager/values.yaml > /dev/null
+      - name: Render the Barman Cloud plugin with production's values
+        run: |
+          helm template plugin-barman-cloud "$(yq .barmanCloud.chart apps/values.yaml)" \
+            --repo "$(yq .barmanCloud.repoURL apps/values.yaml)" \
+            --version "$(yq .barmanCloud.version apps/values.yaml)" \
+            --namespace cnpg-system \
+            -f environments/production/plugin-barman-cloud/values.yaml > /dev/null
       - name: Lint and render each chart with its production values
         run: |
           for chart in charts/*/; do

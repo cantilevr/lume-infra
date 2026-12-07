@@ -1,0 +1,33 @@
+{{- if not (and .Values.backups.bucket .Values.backups.endpoint) }}
+{{- fail "backups.bucket and backups.endpoint are required" }}
+{{- end }}
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  name: lume-db-backups
+  labels:
+    app.kubernetes.io/name: lume-db
+    app.kubernetes.io/instance: {{ .Release.Name }}
+spec:
+  retentionPolicy: {{ .Values.backups.retention | quote }}
+  configuration:
+    destinationPath: {{ printf "s3://%s/" .Values.backups.bucket | quote }}
+    endpointURL: {{ .Values.backups.endpoint | quote }}
+    s3Credentials:
+      accessKeyId:
+        name: {{ .Values.backups.secret }}
+        key: ACCESS_KEY_ID
+      secretAccessKey:
+        name: {{ .Values.backups.secret }}
+        key: ACCESS_SECRET_KEY
+      region:
+        name: {{ .Values.backups.secret }}
+        key: REGION
+    wal:
+      compression: gzip
+  instanceSidecarConfiguration:
+    env:
+      - name: AWS_REQUEST_CHECKSUM_CALCULATION
+        value: when_required
+      - name: AWS_RESPONSE_CHECKSUM_VALIDATION
+        value: when_required

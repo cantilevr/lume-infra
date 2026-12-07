@@ -31,6 +31,8 @@ values in `environments/production/`:
 |---|---|
 | Argo CD, with ksops | Syncs the cluster from this repo, decrypting SOPS files |
 | CloudNativePG | The operator that runs Postgres (see The database), in `cnpg-system` |
+| The Barman Cloud plugin | CloudNativePG's plugin that backs the database up to R2 (see The database), in `cnpg-system`, next to the operator |
+| cert-manager | Issues the certificates the plugin and the operator talk over, with the plugin chart's own self-signed issuer, in `cert-manager` |
 | cloudflared | The Cloudflare tunnel's connector (see The tunnel), from `charts/cloudflared`, in `cloudflared` |
 | Grafana Alloy | From Grafana's Kubernetes monitoring chart: the cluster's, the API's and the database's logs, metrics and traces to Grafana Cloud |
 
@@ -99,6 +101,7 @@ keys are only in CI and on your machine.
 |---|---|---|
 | The database users' passwords (`lume_owner`, `lume_app`) | Terraform (`random_password`) | Kubernetes Secrets Terraform writes: one per user for CloudNativePG, and both in `lume-api-terraform` |
 | The R2 keys for the files bucket | Terraform | A Kubernetes Secret Terraform writes |
+| The R2 keys for the database's backups | Terraform | `lume-db-backups`, a Kubernetes Secret Terraform writes |
 | The Sentry DSN | Terraform, from the Sentry project | A Kubernetes Secret Terraform writes |
 | Grafana Cloud's tokens for Alloy | Terraform | A Kubernetes Secret Terraform writes |
 | The tunnel's token | Terraform, from Cloudflare | `cloudflared-token`, a Kubernetes Secret Terraform writes |
@@ -116,8 +119,9 @@ them; `bootstrap/` creates `argocd`.
 
 | Namespace | Holds | Secrets |
 |---|---|---|
-| `lume` | `lume-api`, and the database `lume-db` | `lume-api-terraform` (database users, R2 keys, Sentry DSN), `lume-api-sops` (Resend key, admin key's hash), `ghcr-pull`, `lume-db-owner` and `lume-db-lume-app` (each user's name and password, for CloudNativePG), and the certificates CloudNativePG makes |
-| `cnpg-system` | CloudNativePG's operator, made by Argo CD | None |
+| `lume` | `lume-api`, and the database `lume-db` | `lume-api-terraform` (database users, R2 keys, Sentry DSN), `lume-api-sops` (Resend key, admin key's hash), `ghcr-pull`, `lume-db-owner` and `lume-db-lume-app` (each user's name and password, for CloudNativePG), `lume-db-backups` (the backups bucket's keys), and the certificates CloudNativePG makes |
+| `cnpg-system` | CloudNativePG's operator and its Barman Cloud plugin, made by Argo CD | The plugin's certificates, from cert-manager |
+| `cert-manager` | cert-manager, made by Argo CD | Its own |
 | `cloudflared` | cloudflared | `cloudflared-token` |
 | `monitoring` | Alloy | `grafana-cloud` (with the database's metrics credentials) |
 | `argocd` | Argo CD, with ksops | `sops-age`; `lume-infra-repo`, the repository credential: `lume-bot`'s App id, installation id and key, so Argo CD can read this private repo, in `environments/production/argo-cd/secrets.sops.yaml` |
@@ -224,6 +228,27 @@ Flyway, running as `lume_owner` when the API starts, creates the schemas and gra
 without a grant. The API reaches it at `lume-db-rw:5432`, over TLS with CloudNativePG's own certificate,
 which it doesn't verify (`sslmode=require`).
 
+### Backups
+
+The Barman Cloud plugin archives every WAL file as Postgres finishes it, and takes a base backup every
+night at 03:00 UTC (the `ScheduledBackup` `lume-db-nightly`, which also took one as soon as it was
+created), into the R2 bucket `lume-db-backups`, in R2's EU jurisdiction, through the `ObjectStore`
+`lume-db-backups` in `charts/lume-db`. The plugin deletes what is older than 7 days
+(`retentionPolicy: "7d"`), keeping whatever a restore to any moment in those 7 days needs. The bucket
+being in R2 also keeps the backups when the server, or the Hetzner account, is lost.
+
+WAL is compressed with gzip; base backups aren't, because Barman's compressed base backups fail on
+R2's multipart uploads (EnterpriseDB/barman#954). The plugin's sidecar computes S3 checksums only when
+required (`AWS_REQUEST_CHECKSUM_CALCULATION` and `AWS_RESPONSE_CHECKSUM_VALIDATION`), as its docs say
+for S3-compatible stores. Its keys are an account API token, `lume-db-backups`, that Terraform makes,
+allowed only that bucket's objects, the same way as the files bucket's (see Files), with the region
+`auto`. The plugin talks to the operator over TLS, with certificates cert-manager issues.
+
+To restore, create a new `Cluster` that bootstraps from the backups (`bootstrap.recovery`, with
+`lume-db-backups` as an external cluster through the plugin, `serverName: lume-db`), and point the API
+at it, or recover `lume-db` itself after deleting it and its volume. A restore was checked when backups
+were set up: a temporary cluster restored from them held the same rows as `lume-db`.
+
 DigitalOcean's managed database, `lume-db` too, one `db-s-1vcpu-1gb` node in `ams3`, with its users, is
 still in Terraform, unused, until DigitalOcean goes.
 
@@ -284,7 +309,7 @@ origin certificate is involved.
 
 ## Files
 
-One R2 bucket, `lume-files`, in Terraform, in R2's EU jurisdiction: public, read at
+One R2 bucket for files, `lume-files`, in Terraform, in R2's EU jurisdiction: public, read at
 `files.lumeserve.com`, its custom domain in Cloudflare, with minimum TLS 1.2; its `r2.dev` address is
 off. Apps upload to it through presigned URLs at R2's S3 address, allowed from `app.lumeserve.com` by
 its CORS rule: `PUT`, with `Content-Type`. Its lifecycle rules delete what is under `pending/` after a

@@ -191,6 +191,25 @@ locals {
   }
 }
 
+resource "cloudflare_r2_bucket" "db_backups" {
+  account_id   = local.account_id
+  name         = "lume-db-backups"
+  jurisdiction = "eu"
+}
+
+resource "cloudflare_account_token" "db_backups" {
+  account_id = local.account_id
+  name       = "lume-db-backups"
+
+  policies = [{
+    effect            = "allow"
+    permission_groups = [{ id = data.cloudflare_account_api_token_permission_groups_list.r2_write.result[0].id }]
+    resources = jsonencode({
+      "com.cloudflare.edge.r2.bucket.${local.account_id}_${cloudflare_r2_bucket.db_backups.jurisdiction}_${cloudflare_r2_bucket.db_backups.name}" = "*"
+    })
+  }]
+}
+
 output "r2_endpoint" {
   description = "R2's S3 address, for the API's lume.files.endpoint and Console's UPLOAD_ORIGIN"
   value       = local.r2_endpoint
