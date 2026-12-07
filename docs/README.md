@@ -121,7 +121,7 @@ them; `bootstrap/` creates `argocd`.
 | `cnpg-system` | CloudNativePG's operator and its Barman Cloud plugin, made by Argo CD | The plugin's certificates, from cert-manager |
 | `cert-manager` | cert-manager, made by Argo CD | Its own |
 | `cloudflared` | cloudflared | `cloudflared-token` |
-| `monitoring` | Alloy | `grafana-cloud` (with the database's metrics credentials) |
+| `monitoring` | Alloy | `grafana-cloud` |
 | `argocd` | Argo CD, with ksops | `sops-age`; `lume-infra-repo`, the repository credential: `lume-bot`'s App id, installation id and key, so Argo CD can read this private repo, in `environments/production/argo-cd/secrets.sops.yaml` |
 
 ## Credentials
