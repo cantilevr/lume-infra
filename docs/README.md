@@ -121,7 +121,7 @@ them; `bootstrap/` creates `argocd`.
 | `cnpg-system` | CloudNativePG's operator and its Barman Cloud plugin, made by Argo CD | The plugin's certificates, from cert-manager |
 | `cert-manager` | cert-manager, made by Argo CD | Its own |
 | `cloudflared` | cloudflared | `cloudflared-token` |
-| `monitoring` | Alloy | `grafana-cloud` |
+| `monitoring` | Alloy, the Alloy Operator, kube-state-metrics and Node Exporter | `grafana-cloud` |
 | `argocd` | Argo CD, with ksops | `sops-age`; `lume-infra-repo`, the repository credential: `lume-bot`'s App id, installation id and key, so Argo CD can read this private repo, in `environments/production/argo-cd/secrets.sops.yaml` |
 
 ## Credentials
@@ -341,12 +341,16 @@ each one's user, and the token. The provider takes CI's `GRAFANA_CLOUD_TOKEN` as
 The application `k8s-monitoring` installs Grafana's Kubernetes monitoring chart, at the version in
 `apps/values.yaml`, with its values in `environments/production/k8s-monitoring/values.yaml`. It runs the
 Alloy Operator, kube-state-metrics, Node Exporter, and one Alloy collector, `alloy`, a DaemonSet (so one
-pod on the one node) asking for 100m of CPU and 128 Mi, with 512 Mi as its memory limit. That collector:
+pod on the one node) asking for 100m of CPU and 256 Mi, with 512 Mi as its memory limit. It has clustering
+on, which the chart requires for annotation discovery, though one pod never shares work. The operator,
+kube-state-metrics and Node Exporter each have requests and a memory limit too. The chart's hooks that
+hold the operator back until every Alloy is gone are off (`waitForAlloyRemoval`): Argo CD may not run
+Helm's pre-delete hook, which would leave the operator stuck deleting. The collector:
 
 | Collects | How | Sends to |
 |---|---|---|
 | The node's and the pods' metrics | The kubelet, cAdvisor, kube-state-metrics and Node Exporter, with the chart's default lists of metrics to keep, every minute | Prometheus |
-| The API's and the database's metrics | Any pod annotated `k8s.grafana.com/scrape: "true"`, at the port and path its annotations name: `lume-api` at 8081, `/actuator/prometheus`; `lume-db`, through CloudNativePG's `inheritedMetadata`, at its exporter's 9187 | Prometheus |
+| The API's and the database's metrics | Any pod annotated `k8s.grafana.com/scrape: "true"`, at the port and path its annotations name: `lume-api` at 8081, `/actuator/prometheus`; `lume-db`, through CloudNativePG's `inheritedMetadata`, at its exporter's 9187 on the `postgres` container | Prometheus |
 | Every pod's logs | Their files under `/var/log/pods`, new lines only | Loki |
 | The node's logs | k3s's unit in the journal | Loki |
 | The API's traces | OTLP over HTTP on port 4318 of the Service `k8s-monitoring-alloy`, which `lume-api`'s `values.yaml` points `management.opentelemetry.tracing.export.otlp.endpoint` at | The OTLP gateway |

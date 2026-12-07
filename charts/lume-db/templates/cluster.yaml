@@ -14,6 +14,7 @@ spec:
     annotations:
       k8s.grafana.com/scrape: "true"
       k8s.grafana.com/metrics.portNumber: "9187"
+      k8s.grafana.com/metrics.container: postgres
   imageName: {{ printf "%s:%s" .Values.image.repository .Values.image.tag | quote }}
   enableSuperuserAccess: false
   enablePDB: false
