@@ -130,7 +130,6 @@ The GitHub Actions secrets CI uses:
 
 | Secret | For |
 |---|---|
-| `DIGITALOCEAN_TOKEN` | Nothing any more: the provider is still loaded until the second pull request of LUME-94 removes it |
 | `HCLOUD_TOKEN` | A read and write API token of the Hetzner Cloud project `lume` |
 | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | The state bucket |
 | `CLOUDFLARE_API_TOKEN` | For `lumeserve.com`: Zone Settings, DNS, SSL and Certificates (which revoked the origin certificate), all edit; for the account: Cloudflare Pages, Workers R2 Storage and Account API Tokens (the files bucket's keys), and Cloudflare Tunnel, edit |
@@ -166,8 +165,7 @@ short-lived token from them. It authors:
 lume runs on one Hetzner Cloud server running k3s, in the project `lume`, which you made by hand
 (One-time steps). There is no load balancer and no Ingress: the Cloudflare tunnel routes
 `api.lumeserve.com` straight to `lume-api`'s Service (see The tunnel). DigitalOcean, where lume ran
-before, is gone from Terraform; until its provider and `DIGITALOCEAN_TOKEN` go too, in a second pull
-request of the same task, Terraform still loads the provider, with nothing left for it to manage.
+before, is gone.
 
 | Piece | Is |
 |---|---|
