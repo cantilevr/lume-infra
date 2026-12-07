@@ -174,7 +174,7 @@ Service (see The tunnel), so nothing needs a load balancer; DigitalOcean's, whic
 more, stays in Terraform until DigitalOcean goes. The database is in the cluster (see The database); DigitalOcean's, which lume-api no longer
 uses, stays until DigitalOcean goes. DigitalOcean's Argo CD, still following `main`, installs
 CloudNativePG there too, but its `lume-db` never starts (DigitalOcean has no `local-path` storage, and
-Terraform writes its Secrets only to the Hetzner cluster), its `lume-api` can't reach a database, and its `cloudflared` never syncs (no `cloudflared` namespace or
+Terraform writes its Secrets only to the Hetzner cluster), its `lume-api` can't reach a database, its cert-manager, Barman Cloud plugin and backups archive nothing (no `lume-db-backups` Secret there), and its `cloudflared` never syncs (no `cloudflared` namespace or
 token there), so no second connector ever joins the tunnel.
 
 | Piece | Is |
@@ -246,7 +246,8 @@ allowed only that bucket's objects, the same way as the files bucket's (see File
 
 To restore, create a new `Cluster` that bootstraps from the backups (`bootstrap.recovery`, with
 `lume-db-backups` as an external cluster through the plugin, `serverName: lume-db`), and point the API
-at it, or recover `lume-db` itself after deleting it and its volume.
+at it. The new cluster has no WAL archiver until one is configured, and then under another `serverName`,
+so its history never mixes with `lume-db`'s in the bucket.
 
 DigitalOcean's managed database, `lume-db` too, one `db-s-1vcpu-1gb` node in `ams3`, with its users, is
 still in Terraform, unused, until DigitalOcean goes.
