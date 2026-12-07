@@ -24,7 +24,7 @@ terraform {
     }
     sentry = {
       source  = "jianyuan/sentry"
-      version = "~> 0.17"
+      version = "~> 0.18"
     }
     tls = {
       source  = "hashicorp/tls"
