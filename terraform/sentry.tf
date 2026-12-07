@@ -46,3 +46,49 @@ output "console_sentry_dsn" {
   description = "Console's public DSN, for its build"
   value       = nonsensitive(sentry_key.console.dsn["public"])
 }
+
+locals {
+  sentry_new_error_alerts = {
+    api     = { project = sentry_project.api.slug, alert = "1549899" }
+    console = { project = sentry_project.console.slug, alert = "1549900" }
+  }
+}
+
+data "sentry_project_error_monitor" "projects" {
+  for_each     = local.sentry_new_error_alerts
+  organization = local.sentry_organization
+  project      = each.value.project
+}
+
+import {
+  for_each = local.sentry_new_error_alerts
+  to       = sentry_alert.new_error[each.key]
+  id       = "${local.sentry_organization}/${each.value.alert}"
+}
+
+resource "sentry_alert" "new_error" {
+  for_each          = local.sentry_new_error_alerts
+  organization      = local.sentry_organization
+  name              = "A new error in ${each.value.project}"
+  monitor_ids       = [data.sentry_project_error_monitor.projects[each.key].id]
+  frequency_minutes = 0
+
+  trigger_conditions = [
+    { first_seen_event = {} },
+  ]
+
+  action_filters = [
+    {
+      logic_type = "any-short"
+      conditions = []
+      actions = [
+        {
+          email = {
+            target_type      = "issue_owners"
+            fallthrough_type = "ActiveMembers"
+          }
+        },
+      ]
+    },
+  ]
+}

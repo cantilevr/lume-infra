@@ -63,7 +63,8 @@ Accounts and keys, before any task:
 - `lumeserve.com`'s nameservers pointed to Cloudflare.
 - The Hetzner Cloud account, its project `lume`, and a read and write API token for it.
 - Resend's domain and an API key; the Sentry organisation, EU region; the Grafana Cloud stack, EU
-  region; Grafana IRM on your phone; the Renovate app on the organisation.
+  region; Grafana IRM on your phone, with its default and important notification rules set to a mobile
+  push (Terraform can't set them with a service account); the Renovate app on the organisation.
 - `lume-bot` (see The GitHub App); `lume-backlog`'s Actions access set to "Accessible from
   repositories in the `cantilevr` organization", so its reusable workflow can be called.
 - A `read:packages` token, in the CI secrets of `lume-api`, `lume-console`, `lume-cli`, `lume-tokens`,
@@ -133,8 +134,8 @@ The GitHub Actions secrets CI uses:
 | `HCLOUD_TOKEN` | A read and write API token of the Hetzner Cloud project `lume` |
 | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | The state bucket |
 | `CLOUDFLARE_API_TOKEN` | For `lumeserve.com`: Zone Settings, DNS, SSL and Certificates (which revoked the origin certificate), all edit; for the account: Cloudflare Pages, Workers R2 Storage and Account API Tokens (the files bucket's keys), and Cloudflare Tunnel, edit |
-| `GRAFANA_CLOUD_TOKEN` | A Grafana Cloud access policy token that can manage the stack, its alert rules, contact points and synthetic checks, and create Alloy's tokens |
-| `SENTRY_AUTH_TOKEN` | A Sentry user auth token with `project:admin` and `org:read`, for the projects, their keys and rate limits; an organisation token can't take `project:admin` |
+| `GRAFANA_CLOUD_TOKEN` | A Grafana Cloud access policy token that can read the stack, create access policies and their tokens (Alloy's, synthetic monitoring's), and create the stack's service account `lume-terraform`, which manages the alerts (see Alerts) |
+| `SENTRY_AUTH_TOKEN` | A Sentry user auth token with `project:admin`, `org:read` and `alerts:write`, for the projects, their keys and rate limits, and the alerts; an organisation token can't take `project:admin` |
 | `PACKAGES_READ_TOKEN` | The `read:packages` token, handed to Console's Pages build through the Terraform variable `packages_read_token` |
 | `LUME_BOT_APP_ID`, `LUME_BOT_PRIVATE_KEY` | `lume-bot`, for the pull request comments |
 | `ALERT_EMAIL` | The address alerts that aren't urgent are emailed to |
@@ -360,6 +361,45 @@ collector:
 
 A new app's metrics are scraped by annotating its pods the same way.
 
+### Alerts
+
+Terraform manages the stack's alerting through a second Grafana provider, `grafana.stack`, which uses a
+stack service account, `lume-terraform` (Admin), and its token, both made with CI's cloud token. The same
+provider manages synthetic monitoring, with the access token of `grafana_synthetic_monitoring_installation`,
+which publishes its results through the access policy `lume-synthetic-monitoring`.
+
+- **The uptime check**, `lume-api-health`: `GET https://api.lumeserve.com/health` every minute from
+  Frankfurt (probe 22) and London (21), failing on anything but a 2xx over TLS. That is about 89,000 of
+  the free tier's 100,000 runs a month.
+- **Contact points**: `lume-email` emails `ALERT_EMAIL`; `lume-urgent` sends to Grafana IRM's
+  integration `lume-urgent`, whose escalation chain `lume-urgent` notifies you with your important
+  notification rule, a push from the IRM app.
+- **The notification policy**: every alert is emailed; one labelled `level=urgent` also goes to
+  `lume-urgent`.
+- **The rules**, in the folder `lume-alerts`, evaluated every minute, in two groups, `lume-urgent` and
+  `lume-email`, after their `level`. A rule with no data is OK. One whose query fails raises a
+  `DatasourceError` with the rule's labels, so it goes where the rule would: an urgent rule's pages too.
+- `grafana.stack` authenticates with `lume-terraform`'s token from Terraform's state: revoking or
+  replacing that token outside Terraform breaks every plan until a targeted apply makes a new one.
+
+| Rule | Level | Fires when | Reads |
+|---|---|---|---|
+| API unreachable | `urgent` | The uptime check fails from both places, 2 minutes in a row | `probe_success` |
+| API keeps restarting | `urgent` | `lume-api` restarts 3 times in 15 minutes | `kube_pod_container_status_restarts_total` |
+| Node out of memory | `urgent` | Above 90% for 10 minutes | Node Exporter's memory |
+| Node out of disk | `urgent` | The root filesystem above 90% | Node Exporter's filesystem |
+| Errors rising | `email` | More than 1% of requests to `lume` answer 5xx, over 5 minutes, for 15 minutes | `http_server_requests_seconds_count` |
+| An event can't be delivered | `email` | A listener has an event that failed 10 times | `lume_event_stuck` |
+| A job failed | `email` | A job's run ends in an error, in the last 10 minutes | `lume_job_run_seconds_count{outcome="failed"}` |
+| A job stopped running | `email` | A job's newest success, across pods, is older than twice its interval | `lume_job_last_success_seconds`, `lume_job_interval_seconds` |
+| Database getting full | `email` | The root filesystem, which holds the database's volume (k3s's local-path), above 80% | Node Exporter's filesystem |
+| Database busy | `email` | Postgres uses more than 80% of the node's CPUs for 30 minutes | cAdvisor's `container_cpu_usage_seconds_total` |
+| A free tier running out | `email` | Metrics series, logs or traces pass 80% of the free tier, from the latest figures of the last 7 days | `grafanacloud_org_*` in `grafanacloud-usage` |
+| Telemetry stopped | `email` | No node metrics for 10 minutes, so Alloy may have stopped | `node_memory_MemTotal_bytes` |
+
+Synthetic monitoring is left out of "A free tier running out": its use is fixed, at about 89%.
+"A job failed" also counts a job's first failure since the API started, whose series is new.
+
 ## Sentry
 
 The organisation `cantilevr`, in Sentry's EU region (`de.sentry.io`), on the free Developer plan, was
@@ -372,5 +412,6 @@ projects and their keys. Each project's team is `cantilevr`, since CI's token ca
 | `lume-console` | `javascript-react` | 40 events a day | The output `console_sentry_dsn`, for Console's build |
 
 Each project has one key, Terraform's, and no default key. The limits keep a looping bug from using up
-the month's 5,000 errors: both looping all month send 4,960. Each project keeps Sentry's default alert
-rule, which emails a new issue.
+the month's 5,000 errors: both looping all month send 4,960. Each project's alert, `A new error in <project>`,
+emails its members when its error monitor sees a new issue (`first_seen_event`). They are Sentry's default
+alerts, imported into Terraform; Sentry's own default triggers only on high-priority issues.
