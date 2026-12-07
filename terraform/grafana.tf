@@ -67,6 +67,7 @@ provider "grafana" {
   alias           = "stack"
   url             = data.grafana_cloud_stack.lume.url
   auth            = grafana_cloud_stack_service_account_token.terraform.key
+  stack_id        = tonumber(data.grafana_cloud_stack.lume.id)
   sm_url          = grafana_synthetic_monitoring_installation.lume.stack_sm_api_url
   sm_access_token = grafana_synthetic_monitoring_installation.lume.sm_access_token
 }
