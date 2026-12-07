@@ -345,7 +345,10 @@ pod on the one node) asking for 100m of CPU and 256 Mi, with 512 Mi as its memor
 on, which the chart requires for annotation discovery, though one pod never shares work. The operator,
 kube-state-metrics and Node Exporter each have requests and a memory limit too. The chart's hooks that
 hold the operator back until every Alloy is gone are off (`waitForAlloyRemoval`): Argo CD may not run
-Helm's pre-delete hook, which would leave the operator stuck deleting. The collector:
+Helm's pre-delete hook, which would leave the operator stuck deleting. Alloy can't read Secrets or
+ConfigMaps across the cluster, as the chart's default rules would let it: its rules leave them out, and
+a Role in `monitoring`, `k8s-monitoring-alloy-grafana-cloud`, lets it read only `grafana-cloud`. The
+collector:
 
 | Collects | How | Sends to |
 |---|---|---|

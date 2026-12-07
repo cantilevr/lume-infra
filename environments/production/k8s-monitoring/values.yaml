@@ -50,6 +50,17 @@ collectors:
           memory: 256Mi
         limits:
           memory: 512Mi
+    rbac:
+      rules:
+        - apiGroups: ["", "discovery.k8s.io", "networking.k8s.io"]
+          resources: ["endpoints", "endpointslices", "ingresses", "pods", "services"]
+          verbs: ["get", "list", "watch"]
+        - apiGroups: [""]
+          resources: ["pods", "pods/log", "namespaces", "events"]
+          verbs: ["get", "list", "watch"]
+        - apiGroups: ["apps", "extensions"]
+          resources: ["replicasets"]
+          verbs: ["get", "list", "watch"]
 
 alloy-operator:
   waitForAlloyRemoval:
@@ -104,3 +115,28 @@ applicationObservability:
     otlp:
       http:
         enabled: true
+
+extraObjects:
+  - apiVersion: rbac.authorization.k8s.io/v1
+    kind: Role
+    metadata:
+      name: k8s-monitoring-alloy-grafana-cloud
+      namespace: monitoring
+    rules:
+      - apiGroups: [""]
+        resources: ["secrets"]
+        resourceNames: ["grafana-cloud"]
+        verbs: ["get", "list", "watch"]
+  - apiVersion: rbac.authorization.k8s.io/v1
+    kind: RoleBinding
+    metadata:
+      name: k8s-monitoring-alloy-grafana-cloud
+      namespace: monitoring
+    roleRef:
+      apiGroup: rbac.authorization.k8s.io
+      kind: Role
+      name: k8s-monitoring-alloy-grafana-cloud
+    subjects:
+      - kind: ServiceAccount
+        name: k8s-monitoring-alloy
+        namespace: monitoring
