@@ -246,8 +246,7 @@ allowed only that bucket's objects, the same way as the files bucket's (see File
 
 To restore, create a new `Cluster` that bootstraps from the backups (`bootstrap.recovery`, with
 `lume-db-backups` as an external cluster through the plugin, `serverName: lume-db`), and point the API
-at it, or recover `lume-db` itself after deleting it and its volume. A restore was checked when backups
-were set up: a temporary cluster restored from them held the same rows as `lume-db`.
+at it, or recover `lume-db` itself after deleting it and its volume.
 
 DigitalOcean's managed database, `lume-db` too, one `db-s-1vcpu-1gb` node in `ams3`, with its users, is
 still in Terraform, unused, until DigitalOcean goes.
