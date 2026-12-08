@@ -138,19 +138,19 @@ resource "cloudflare_r2_bucket_lifecycle" "files" {
 
   rules = [
     {
-      id         = "Delete pending uploads"
-      enabled    = true
-      conditions = { prefix = "pending/" }
-      delete_objects_transition = {
-        condition = { type = "Age", max_age = 86400 }
-      }
-    },
-    {
       id         = "Default Multipart Abort Rule"
       enabled    = true
       conditions = { prefix = "" }
       abort_multipart_uploads_transition = {
         condition = { type = "Age", max_age = 604800 }
+      }
+    },
+    {
+      id         = "Delete pending uploads"
+      enabled    = true
+      conditions = { prefix = "pending/" }
+      delete_objects_transition = {
+        condition = { type = "Age", max_age = 86400 }
       }
     },
   ]
