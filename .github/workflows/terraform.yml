@@ -51,7 +51,7 @@ jobs:
       - uses: actions/create-github-app-token@v3
         id: token
         with:
-          app-id: ${{ secrets.LUME_BOT_APP_ID }}
+          client-id: ${{ secrets.LUME_BOT_CLIENT_ID }}
           private-key: ${{ secrets.LUME_BOT_PRIVATE_KEY }}
           permission-pull-requests: write
       - name: Comment the plan

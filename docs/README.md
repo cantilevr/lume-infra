@@ -137,7 +137,7 @@ The GitHub Actions secrets CI uses:
 | `GRAFANA_CLOUD_TOKEN` | A Grafana Cloud access policy token that can read the stack, create access policies and their tokens (Alloy's, synthetic monitoring's), and create the stack's service account `lume-terraform`, which manages the alerts (see Alerts) |
 | `SENTRY_AUTH_TOKEN` | A Sentry user auth token with `project:admin`, `org:read` and `alerts:write`, for the projects, their keys and rate limits, and the alerts; an organisation token can't take `project:admin` |
 | `PACKAGES_READ_TOKEN` | The `read:packages` token, handed to Console's Pages build through the Terraform variable `packages_read_token` |
-| `LUME_BOT_APP_ID`, `LUME_BOT_PRIVATE_KEY` | `lume-bot`, for the pull request comments |
+| `LUME_BOT_CLIENT_ID`, `LUME_BOT_PRIVATE_KEY` | `lume-bot`, for the pull request comments |
 | `ALERT_EMAIL` | The address alerts that aren't urgent are emailed to |
 
 Terraform signs its own client certificate for the cluster (see Hetzner Cloud), so CI holds no kubeconfig. The address
@@ -152,7 +152,7 @@ pull requests and workflows write: GitHub refuses a push that changes `.github/w
 the last, and landing fast-forwards branches that hold workflows. No branch is protected while the organisation is on GitHub's free plan,
 where private repositories can't have protection: CI runs on every pull request and you merge only
 when it passes. `lume-bot` pushes its commits straight to their branch.
-Every repo's CI has its id and key as `LUME_BOT_APP_ID` and `LUME_BOT_PRIVATE_KEY`, and makes a
+Every repo's CI has its client ID and key as `LUME_BOT_CLIENT_ID` and `LUME_BOT_PRIVATE_KEY`, and makes a
 short-lived token from them. It authors:
 
 | Commit | In |
