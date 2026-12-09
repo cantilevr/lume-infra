@@ -267,7 +267,7 @@ records.
 
 | Setting | Value |
 |---|---|
-| SSL | Full (strict): Cloudflare reaches an origin over TLS and checks its certificate. It applies to `app` and `console` (Pages) and `files` (R2); `api` comes through the tunnel (see The tunnel) |
+| SSL | Full (strict): Cloudflare reaches an origin over TLS and checks its certificate. It applies to `console` (Pages) and `files` (R2); `api` comes through the tunnel (see The tunnel) |
 | Always Use HTTPS | On |
 | Minimum TLS version | 1.2 |
 
@@ -315,9 +315,8 @@ token's value.
 Cloudflare Pages builds and serves Console: the project `lume-console`, in Terraform, built from
 `cantilevr/lume-console` through Cloudflare's GitHub app, with `main` as its production branch (doc-6,
 Until staging exists). It runs `pnpm run build` on build image v3 and serves `dist`, at
-`console.lumeserve.com` and `app.lumeserve.com`, its custom domains, each with a proxied CNAME to the
-project's `pages.dev` address. A branch or pull request gets a preview build at Cloudflare's own
-address.
+`console.lumeserve.com`, its custom domain, with a proxied CNAME to the project's `pages.dev` address.
+A branch or pull request gets a preview build at Cloudflare's own address.
 
 | Build variable | Production | Preview |
 |---|---|---|

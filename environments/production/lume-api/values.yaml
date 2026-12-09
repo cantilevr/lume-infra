@@ -5,8 +5,8 @@ config:
   spring.datasource.url: jdbc:postgresql://lume-db-rw:5432/lume?sslmode=require
   lume.email.sender: resend
   lume.email.from: lume <no-reply@lumeserve.com>
-  lume.web.sign-in-url: https://app.lumeserve.com/sign-in
-  lume.web.allowed-origin: https://app.lumeserve.com
+  lume.web.sign-in-url: https://console.lumeserve.com/sign-in
+  lume.web.allowed-origin: https://console.lumeserve.com
   lume.web.cookie-domain: .lumeserve.com
   lume.files.bucket: lume-files
   lume.files.endpoint: https://eb8ff1aa6ee6b3d8f491b09af22e8f6c.eu.r2.cloudflarestorage.com
