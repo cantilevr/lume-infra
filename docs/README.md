@@ -302,9 +302,9 @@ One R2 bucket for files, `lume-files`, in Terraform, in R2's EU jurisdiction: pu
 off. Apps upload to it through presigned URLs at R2's S3 address, allowed from Console's addresses
 (see Console) by its CORS rule: `PUT`, with `Content-Type`. Its lifecycle rules delete what is under
 `pending/` after a day, and abort multipart uploads after 7 days, the rule R2 gives every bucket, kept
-since Terraform owns all of them. R2's S3 address, `https://<account id>.eu.r2.cloudflarestorage.com`, is the Terraform
-output `r2_endpoint`, given to the API as `lume.files.endpoint` and to Console's build as
-`UPLOAD_ORIGIN`.
+since Terraform owns all of them. R2's S3 address, `https://<account id>.eu.r2.cloudflarestorage.com`,
+is the Terraform output `r2_endpoint`, given to the API as `lume.files.endpoint` and to Console's build
+as `UPLOAD_ORIGIN`.
 
 The API's keys are an account API token, `lume-files`, that Terraform makes, allowed only to read and
 write this bucket's objects: R2's access key id is the token's id, its secret the SHA-256 of the
