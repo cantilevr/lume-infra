@@ -256,7 +256,7 @@ resource "cloudflare_pages_project" "console" {
 }
 
 locals {
-  console_domains = toset(["app.lumeserve.com", "console.lumeserve.com"])
+  console_domains = toset(["console.lumeserve.com"])
 }
 
 resource "cloudflare_pages_domain" "console" {
@@ -264,11 +264,6 @@ resource "cloudflare_pages_domain" "console" {
   account_id   = local.account_id
   project_name = cloudflare_pages_project.console.name
   name         = each.value
-}
-
-moved {
-  from = cloudflare_pages_domain.console
-  to   = cloudflare_pages_domain.console["app.lumeserve.com"]
 }
 
 resource "cloudflare_dns_record" "console" {
@@ -279,9 +274,4 @@ resource "cloudflare_dns_record" "console" {
   content  = cloudflare_pages_project.console.subdomain
   proxied  = true
   ttl      = 1
-}
-
-moved {
-  from = cloudflare_dns_record.app
-  to   = cloudflare_dns_record.console["app.lumeserve.com"]
 }
