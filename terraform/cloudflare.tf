@@ -123,7 +123,7 @@ resource "cloudflare_r2_bucket_cors" "files" {
 
   rules = [{
     allowed = {
-      origins = ["https://app.lumeserve.com"]
+      origins = [for domain in local.console_domains : "https://${domain}"]
       methods = ["PUT"]
       headers = ["Content-Type"]
     }
@@ -255,17 +255,33 @@ resource "cloudflare_pages_project" "console" {
   }
 }
 
-resource "cloudflare_pages_domain" "console" {
-  account_id   = local.account_id
-  project_name = cloudflare_pages_project.console.name
-  name         = "app.lumeserve.com"
+locals {
+  console_domains = toset(["app.lumeserve.com", "console.lumeserve.com"])
 }
 
-resource "cloudflare_dns_record" "app" {
-  zone_id = local.zone_id
-  name    = "app.lumeserve.com"
-  type    = "CNAME"
-  content = cloudflare_pages_project.console.subdomain
-  proxied = true
-  ttl     = 1
+resource "cloudflare_pages_domain" "console" {
+  for_each     = local.console_domains
+  account_id   = local.account_id
+  project_name = cloudflare_pages_project.console.name
+  name         = each.value
+}
+
+moved {
+  from = cloudflare_pages_domain.console
+  to   = cloudflare_pages_domain.console["app.lumeserve.com"]
+}
+
+resource "cloudflare_dns_record" "console" {
+  for_each = local.console_domains
+  zone_id  = local.zone_id
+  name     = each.value
+  type     = "CNAME"
+  content  = cloudflare_pages_project.console.subdomain
+  proxied  = true
+  ttl      = 1
+}
+
+moved {
+  from = cloudflare_dns_record.app
+  to   = cloudflare_dns_record.console["app.lumeserve.com"]
 }
