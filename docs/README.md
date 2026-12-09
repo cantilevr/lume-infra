@@ -267,7 +267,7 @@ records.
 
 | Setting | Value |
 |---|---|
-| SSL | Full (strict): Cloudflare reaches an origin over TLS and checks its certificate. It applies to `app` (Pages) and `files` (R2); `api` comes through the tunnel (see The tunnel) |
+| SSL | Full (strict): Cloudflare reaches an origin over TLS and checks its certificate. It applies to `app` and `console` (Pages) and `files` (R2); `api` comes through the tunnel (see The tunnel) |
 | Always Use HTTPS | On |
 | Minimum TLS version | 1.2 |
 
@@ -299,10 +299,10 @@ origin certificate is involved.
 
 One R2 bucket for files, `lume-files`, in Terraform, in R2's EU jurisdiction: public, read at
 `files.lumeserve.com`, its custom domain in Cloudflare, with minimum TLS 1.2; its `r2.dev` address is
-off. Apps upload to it through presigned URLs at R2's S3 address, allowed from `app.lumeserve.com` by
-its CORS rule: `PUT`, with `Content-Type`. Its lifecycle rules delete what is under `pending/` after a
-day, and abort multipart uploads after 7 days, the rule R2 gives every bucket, kept since Terraform owns
-all of them. R2's S3 address, `https://<account id>.eu.r2.cloudflarestorage.com`, is the Terraform
+off. Apps upload to it through presigned URLs at R2's S3 address, allowed from Console's addresses
+(see Console) by its CORS rule: `PUT`, with `Content-Type`. Its lifecycle rules delete what is under
+`pending/` after a day, and abort multipart uploads after 7 days, the rule R2 gives every bucket, kept
+since Terraform owns all of them. R2's S3 address, `https://<account id>.eu.r2.cloudflarestorage.com`, is the Terraform
 output `r2_endpoint`, given to the API as `lume.files.endpoint` and to Console's build as
 `UPLOAD_ORIGIN`.
 
@@ -315,8 +315,9 @@ token's value.
 Cloudflare Pages builds and serves Console: the project `lume-console`, in Terraform, built from
 `cantilevr/lume-console` through Cloudflare's GitHub app, with `main` as its production branch (doc-6,
 Until staging exists). It runs `pnpm run build` on build image v3 and serves `dist`, at
-`app.lumeserve.com`, its custom domain, with a proxied CNAME to the project's `pages.dev` address. A
-branch or pull request gets a preview build at Cloudflare's own address.
+`console.lumeserve.com` and `app.lumeserve.com`, its custom domains, each with a proxied CNAME to the
+project's `pages.dev` address. A branch or pull request gets a preview build at Cloudflare's own
+address.
 
 | Build variable | Production | Preview |
 |---|---|---|
