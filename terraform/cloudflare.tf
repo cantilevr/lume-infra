@@ -63,6 +63,35 @@ resource "cloudflare_dns_record" "dmarc" {
   ttl     = 1
 }
 
+resource "cloudflare_email_routing_dns" "lume" {
+  zone_id = local.zone_id
+  name    = "lumeserve.com"
+}
+
+resource "cloudflare_email_routing_address" "inbox" {
+  account_id = local.account_id
+  email      = var.alert_email
+}
+
+resource "cloudflare_email_routing_rule" "privacidade" {
+  zone_id = local.zone_id
+  name    = "lume-privacidade"
+  enabled = true
+
+  matchers = [{
+    type  = "literal"
+    field = "to"
+    value = "privacidade@lumeserve.com"
+  }]
+
+  actions = [{
+    type  = "forward"
+    value = [cloudflare_email_routing_address.inbox.email]
+  }]
+
+  depends_on = [cloudflare_email_routing_dns.lume]
+}
+
 resource "cloudflare_zero_trust_tunnel_cloudflared" "lume" {
   account_id = local.account_id
   name       = "lume-tunnel"
