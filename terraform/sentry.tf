@@ -84,6 +84,9 @@ data "sentry_project_error_monitor" "projects" {
   for_each     = local.sentry_projects
   organization = local.sentry_organization
   project      = each.value
+
+  # The project's slug is known at plan, so without this it's read before lume-cellar's project exists.
+  depends_on = [sentry_project.cellar]
 }
 
 import {
