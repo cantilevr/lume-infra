@@ -1,0 +1,15 @@
+image:
+  repository: ghcr.io/cantilevr/lume-cellar
+  tag: ""
+
+replicas: 1
+
+# The settings lume-cellar's docs/conventions.md names (Running), as environment variables.
+env: {}
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 256Mi
+  limits:
+    memory: 256Mi
