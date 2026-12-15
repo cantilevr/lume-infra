@@ -68,9 +68,9 @@ output "console_sentry_dsn" {
 
 locals {
   sentry_projects = {
-    api     = sentry_project.api.slug
-    console = sentry_project.console.slug
-    cellar  = sentry_project.cellar.slug
+    api     = sentry_project.api
+    console = sentry_project.console
+    cellar  = sentry_project.cellar
   }
 
   # Sentry's default alerts on lume-api and Console, imported; lume-cellar's has none.
@@ -83,10 +83,8 @@ locals {
 data "sentry_project_error_monitor" "projects" {
   for_each     = local.sentry_projects
   organization = local.sentry_organization
-  project      = each.value
-
-  # The project's slug is known at plan, so without this it's read before lume-cellar's project exists.
-  depends_on = [sentry_project.cellar]
+  # The id is the slug, but unknown until a project exists, so a new project's monitor is read at apply.
+  project = each.value.id
 }
 
 import {
@@ -98,7 +96,7 @@ import {
 resource "sentry_alert" "new_error" {
   for_each          = local.sentry_projects
   organization      = local.sentry_organization
-  name              = "A new error in ${each.value}"
+  name              = "A new error in ${each.value.slug}"
   monitor_ids       = [data.sentry_project_error_monitor.projects[each.key].id]
   frequency_minutes = 0
 
