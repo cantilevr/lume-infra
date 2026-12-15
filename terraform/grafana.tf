@@ -77,21 +77,31 @@ locals {
     frankfurt = 22
     london    = 21
   }
-  irm_user         = "U33DV7P8XPVA8"
-  prometheus       = "grafanacloud-prom"
-  usage            = "grafanacloud-usage"
-  api_health_check = "lume-api-health"
-  failed_runs      = "lume_job_run_seconds_count{outcome=\"failed\"}"
-  root_filesystem  = "mountpoint=\"/\", fstype!~\"tmpfs|overlay\""
-  free_tier_used   = "max(last_over_time(grafanacloud_org_%s[7d])) / max(last_over_time(grafanacloud_org_%s[7d]))"
-  urgent_rules = {
-    "API unreachable" = {
-      expr      = "max(probe_success{job=\"${local.api_health_check}\"})"
+  irm_user        = "U33DV7P8XPVA8"
+  prometheus      = "grafanacloud-prom"
+  usage           = "grafanacloud-usage"
+  failed_runs     = "lume_job_run_seconds_count{outcome=\"failed\"}"
+  root_filesystem = "mountpoint=\"/\", fstype!~\"tmpfs|overlay\""
+  free_tier_used  = "max(last_over_time(grafanacloud_org_%s[7d])) / max(last_over_time(grafanacloud_org_%s[7d]))"
+  uptime_checks = {
+    "API" = {
+      job    = "lume-api-health"
+      target = "https://api.lumeserve.com/health"
+    }
+    "lume-cellar" = {
+      job    = "lume-cellar-health"
+      target = "https://cellar.lumeserve.com/_health"
+    }
+  }
+  urgent_rules = merge({
+    for name, check in local.uptime_checks : "${name} unreachable" => {
+      expr      = "max(probe_success{job=\"${check.job}\"})"
       op        = "lt"
       threshold = 1
-      for       = "2m"
-      summary   = "api.lumeserve.com/health fails from both Frankfurt and London"
+      for       = "0s"
+      summary   = "${trimprefix(check.target, "https://")} fails from both Frankfurt and London"
     }
+    }, {
     "API keeps restarting" = {
       expr      = "max(increase(kube_pod_container_status_restarts_total{namespace=\"lume\", container=\"lume-api\"}[15m]))"
       op        = "gt"
@@ -113,7 +123,7 @@ locals {
       for       = "0s"
       summary   = "The node's disk is above 90%"
     }
-  }
+  })
   email_rules = {
     "lume-cellar keeps restarting" = {
       expr      = "max(increase(kube_pod_container_status_restarts_total{namespace=\"lume\", container=\"lume-cellar\"}[15m]))"
@@ -193,12 +203,13 @@ locals {
   }
 }
 
-resource "grafana_synthetic_monitoring_check" "api_health" {
+resource "grafana_synthetic_monitoring_check" "health" {
+  for_each  = local.uptime_checks
   provider  = grafana.stack
-  job       = local.api_health_check
-  target    = "https://api.lumeserve.com/health"
+  job       = each.value.job
+  target    = each.value.target
   enabled   = true
-  frequency = 60000
+  frequency = 120000
   timeout   = 10000
   probes    = values(local.probes)
 
@@ -208,6 +219,11 @@ resource "grafana_synthetic_monitoring_check" "api_health" {
       fail_if_not_ssl = true
     }
   }
+}
+
+moved {
+  from = grafana_synthetic_monitoring_check.api_health
+  to   = grafana_synthetic_monitoring_check.health["API"]
 }
 
 resource "grafana_oncall_escalation_chain" "urgent" {
