@@ -424,10 +424,14 @@ projects and their keys. Each project's team is `cantilevr`, since CI's token ca
 
 | Project | Platform | Key's rate limit | Its DSN reaches |
 |---|---|---|---|
-| `lume-api` | `java-spring-boot` | 120 events a day | `SENTRY_DSN` in `lume-api-terraform` |
+| `lume-api` | `java-spring-boot` | 100 events a day | `SENTRY_DSN` in `lume-api-terraform` |
 | `lume-console` | `javascript-react` | 40 events a day | The output `console_sentry_dsn`, for Console's build |
+| `lume-cellar` | `javascript-nextjs` | 20 events a day | Not yet: its pod's Secret comes with the chart |
 
 Each project has one key, Terraform's, and no default key. The limits keep a looping bug from using up
-the month's 5,000 errors: both looping all month send 4,960. Each project's alert, `A new error in <project>`,
-emails its members when its error monitor sees a new issue (`first_seen_event`). They are Sentry's default
-alerts, imported into Terraform; Sentry's own default triggers only on high-priority issues.
+the month's 5,000 errors: all three looping all month send 4,960. Each project's alert, `A new error in
+<project>`, emails its members when its error monitor sees a new issue (`first_seen_event`). Those of
+`lume-api` and Console are Sentry's default alerts, imported into Terraform; Sentry's own default triggers
+only on high-priority issues. `lume-cellar`'s is made by Terraform, and its project is made without
+Sentry's default alert (`default_rules = false`), so a new error sends one email. `lume-cellar`'s project
+keeps no IP address (`scrub_ip_addresses`), as its conventions ask.

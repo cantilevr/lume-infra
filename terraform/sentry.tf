@@ -26,12 +26,23 @@ resource "sentry_project" "console" {
   default_key  = false
 }
 
+resource "sentry_project" "cellar" {
+  organization       = local.sentry_organization
+  teams              = [local.sentry_team]
+  name               = "lume-cellar"
+  slug               = "lume-cellar"
+  platform           = "javascript-nextjs"
+  default_key        = false
+  default_rules      = false
+  scrub_ip_addresses = true
+}
+
 resource "sentry_key" "api" {
   organization      = local.sentry_organization
   project           = sentry_project.api.slug
   name              = "lume-api"
   rate_limit_window = local.one_day
-  rate_limit_count  = 120
+  rate_limit_count  = 100
 }
 
 resource "sentry_key" "console" {
@@ -42,34 +53,50 @@ resource "sentry_key" "console" {
   rate_limit_count  = 40
 }
 
+resource "sentry_key" "cellar" {
+  organization      = local.sentry_organization
+  project           = sentry_project.cellar.slug
+  name              = "lume-cellar"
+  rate_limit_window = local.one_day
+  rate_limit_count  = 20
+}
+
 output "console_sentry_dsn" {
   description = "Console's public DSN, for its build"
   value       = nonsensitive(sentry_key.console.dsn["public"])
 }
 
 locals {
-  sentry_new_error_alerts = {
-    api     = { project = sentry_project.api.slug, alert = "1549899" }
-    console = { project = sentry_project.console.slug, alert = "1549900" }
+  sentry_projects = {
+    api     = sentry_project.api
+    console = sentry_project.console
+    cellar  = sentry_project.cellar
+  }
+
+  # Sentry's default alerts on lume-api and Console, imported; lume-cellar's has none.
+  sentry_imported_alerts = {
+    api     = "1549899"
+    console = "1549900"
   }
 }
 
 data "sentry_project_error_monitor" "projects" {
-  for_each     = local.sentry_new_error_alerts
+  for_each     = local.sentry_projects
   organization = local.sentry_organization
-  project      = each.value.project
+  # The id is the slug, but unknown until a project exists, so a new project's monitor is read at apply.
+  project = each.value.id
 }
 
 import {
-  for_each = local.sentry_new_error_alerts
+  for_each = local.sentry_imported_alerts
   to       = sentry_alert.new_error[each.key]
-  id       = "${local.sentry_organization}/${each.value.alert}"
+  id       = "${local.sentry_organization}/${each.value}"
 }
 
 resource "sentry_alert" "new_error" {
-  for_each          = local.sentry_new_error_alerts
+  for_each          = local.sentry_projects
   organization      = local.sentry_organization
-  name              = "A new error in ${each.value.project}"
+  name              = "A new error in ${each.value.slug}"
   monitor_ids       = [data.sentry_project_error_monitor.projects[each.key].id]
   frequency_minutes = 0
 
