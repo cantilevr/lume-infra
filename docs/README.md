@@ -169,7 +169,8 @@ short-lived token from them. It authors:
 
 lume runs on one Hetzner Cloud server running k3s, in the project `lume`, which you made by hand
 (One-time steps). There is no load balancer and no Ingress: the Cloudflare tunnel routes
-`api.lumeserve.com` straight to `lume-api`'s Service, and `cellar.lumeserve.com` to `lume-cellar`'s (see The tunnel). DigitalOcean, where lume ran
+`api.lumeserve.com` straight to `lume-api`'s Service, and `cellar.lumeserve.com` to `lume-cellar`'s
+(see The tunnel). DigitalOcean, where lume ran
 before, is gone.
 
 | Piece | Is |
@@ -328,10 +329,10 @@ cloudflared, two replicas from `charts/cloudflared` with the image's tag pinned 
 from the Secret `cloudflared-token`; it doesn't update itself (`--no-autoupdate`). Each replica is ready
 once it holds a connection to Cloudflare (`/ready` on its metrics port, 2000), and is restarted when it
 loses it for 30 seconds; it asks for 20m of CPU and 64 Mi, with 128 Mi as its limit. Each replica holds
-its own connections, and either one's can carry requests, so the API and lume-cellar keep answering while one restarts.
-It has no service account token, since it never calls Kubernetes. Behind the tunnel, Cloudflare
-still terminates TLS for `api` and `cellar`; the zone's Full (strict) setting doesn't apply to them, since no
-origin certificate is involved.
+its own connections, and either one's can carry requests, so the API and lume-cellar keep answering
+while one restarts. It has no service account token, since it never calls Kubernetes. Behind the
+tunnel, Cloudflare still terminates TLS for `api` and `cellar`; the zone's Full (strict) setting
+doesn't apply to them, since no origin certificate is involved.
 
 ## Files
 
