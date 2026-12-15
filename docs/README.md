@@ -18,7 +18,7 @@ System overview (doc-5); how a version moves from a task to production is in its
 | `terraform/resend.auto.tfvars` | Resend's DNS record values, copied from Resend's domain page; public, so committed |
 | `bootstrap/` | What is run once, by hand, before Argo CD can take over: `apply.sh` installs Argo CD with ksops from the same chart and values as its application, makes the age key's Secret from your copy of the key, applies the repository credential and the root application; `make-repo-secret.sh` writes the repository credential, encrypted; `make-api-secrets.sh` writes `lume-api`'s hand-made secrets, encrypted. The age key itself is never committed |
 | `apps/` | Argo CD's applications, as a Helm chart, following `main`: the root, `lume-root`, which manages itself and reads this folder, and one per chart. Each has two sources: the chart, with its values in `environments/production/<app>/`, and that folder, built by kustomize with ksops |
-| `charts/<app>/` | A Helm chart per app: `lume-api`, `lume-db` (the database's CloudNativePG `Cluster`), later `lume-cellar` |
+| `charts/<app>/` | A Helm chart per app: `lume-api`, `lume-db` (the database's CloudNativePG `Cluster`), `lume-cellar` |
 | `environments/production/<app>/values.yaml` | The app's version (its image tag), its configuration, and nothing secret |
 | `environments/production/<app>/secrets.sops.yaml` | The app's hand-made secrets, as Kubernetes Secrets encrypted with SOPS |
 | `environments/production/<app>/kustomization.yaml`, `secret-generator.yaml` | The ksops generator that decrypts `secrets.sops.yaml` when Argo CD syncs |
@@ -34,7 +34,7 @@ values in `environments/production/`:
 | The Barman Cloud plugin | CloudNativePG's plugin that backs the database up to R2 (see The database), in `cnpg-system`, next to the operator |
 | cert-manager | Issues the certificates the plugin and the operator talk over, with the plugin chart's own self-signed issuer, in `cert-manager` |
 | cloudflared | The Cloudflare tunnel's connector (see The tunnel), from `charts/cloudflared`, in `cloudflared` |
-| Grafana Alloy | From Grafana's Kubernetes monitoring chart, in `monitoring`: the cluster's, the API's and the database's logs, metrics and traces to Grafana Cloud (see Monitoring) |
+| Grafana Alloy | From Grafana's Kubernetes monitoring chart, in `monitoring`: the cluster's, the API's, lume-cellar's and the database's logs, metrics and traces to Grafana Cloud (see Monitoring) |
 
 ## How a change reaches production
 
@@ -106,7 +106,7 @@ keys are only in CI and on your machine.
 | The database users' passwords (`lume_owner`, `lume_app`) | Terraform (`random_password`) | Kubernetes Secrets Terraform writes: one per user for CloudNativePG, and both in `lume-api-terraform` |
 | The R2 keys for the files bucket | Terraform | A Kubernetes Secret Terraform writes |
 | The R2 keys for the database's backups | Terraform | `lume-db-backups`, a Kubernetes Secret Terraform writes |
-| The Sentry DSN | Terraform, from the Sentry project | A Kubernetes Secret Terraform writes |
+| The Sentry DSNs (`lume-api`'s, `lume-cellar`'s) | Terraform, from each Sentry project | A Kubernetes Secret Terraform writes per app |
 | Grafana Cloud's token for Alloy | Terraform | `grafana-cloud`, a Kubernetes Secret Terraform writes |
 | The tunnel's token | Terraform, from Cloudflare | `cloudflared-token`, a Kubernetes Secret Terraform writes |
 | The Resend API key | You, in Resend | `secrets.sops.yaml` |
@@ -122,7 +122,7 @@ them; `bootstrap/` creates `argocd`.
 
 | Namespace | Holds | Secrets |
 |---|---|---|
-| `lume` | `lume-api`, and the database `lume-db` | `lume-api-terraform` (database users, R2 keys, Sentry DSN), `lume-api-sops` (Resend key, admin key's hash), `ghcr-pull`, `lume-db-owner` and `lume-db-lume-app` (each user's name and password, for CloudNativePG), `lume-db-backups` (the backups bucket's keys), and the certificates CloudNativePG makes |
+| `lume` | `lume-api`, `lume-cellar`, and the database `lume-db` | `lume-api-terraform` (database users, R2 keys, Sentry DSN), `lume-api-sops` (Resend key, admin key's hash), `ghcr-pull` (made with `lume-api`'s secrets, and used by `lume-cellar` too), `lume-cellar-terraform` (Sentry DSN), `lume-db-owner` and `lume-db-lume-app` (each user's name and password, for CloudNativePG), `lume-db-backups` (the backups bucket's keys), and the certificates CloudNativePG makes |
 | `cnpg-system` | CloudNativePG's operator and its Barman Cloud plugin, made by Argo CD | The plugin's certificates, from cert-manager |
 | `cert-manager` | cert-manager, made by Argo CD | Its own |
 | `cloudflared` | cloudflared | `cloudflared-token` |
@@ -263,6 +263,28 @@ management port, 8081, which its Service doesn't expose; the Service exposes onl
 and 768Mi, with 768Mi as its memory limit and the JVM's heap at 75% of it; one replica, replaced
 without dropping to none. A new setting goes into this table, and its value into `environments/production/`, in
 a `lume-infra` task the app's task depends on.
+
+## lume-cellar's configuration
+
+Every setting is in `lume-cellar`'s `docs/conventions.md` (Running). The chart passes them as
+environment variables under the names it gives, from `values.yaml`'s `env` and from Terraform's Secret
+`lume-cellar-terraform`:
+
+| From | Settings |
+|---|---|
+| `values.yaml` | `LUME_API_URL`, the API's Service, `http://lume-api.lume.svc.cluster.local:8080`, so its calls never leave the cluster; `SITE_URL`, `https://cellar.lumeserve.com`; `SENTRY_ENVIRONMENT`, `production` |
+| Terraform's Secret | `SENTRY_DSN`, lume-cellar's Sentry project's public DSN |
+
+lume-cellar has no hand-made secret, so its application's only other source is the repo itself, for
+`$values`; its image is pulled with `ghcr-pull`, the same pull secret as the API's. One replica,
+replaced without dropping to none, in `lume`. Its startup, liveness and readiness probes read
+`/_health` on port 3000, so a pod whose health check keeps failing is restarted; its Service,
+`lume-cellar`, exposes port 3000. It runs as uid 1000, the image's owner, with a read-only root
+filesystem, except Next.js's image cache, `/app/.next/cache`, an `emptyDir` that a restart empties. It
+asks for 50m of CPU and 256Mi, with 256Mi as its memory limit. It has no metrics (lume-cellar's
+conventions, Running); its JSON log lines reach Loki as every pod's do (see Monitoring). A new setting
+goes into this table, and its value into `environments/production/lume-cellar/`, in a `lume-infra`
+task the app's task depends on.
 
 ## The zone
 

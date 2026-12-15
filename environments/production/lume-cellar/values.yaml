@@ -1,0 +1,7 @@
+image:
+  tag: 0.1.0
+
+env:
+  LUME_API_URL: http://lume-api.lume.svc.cluster.local:8080
+  SITE_URL: https://cellar.lumeserve.com
+  SENTRY_ENVIRONMENT: production

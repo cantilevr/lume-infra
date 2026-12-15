@@ -129,3 +129,14 @@ resource "kubernetes_secret_v1" "lume_api" {
     LUME_FILES_SECRETACCESSKEY = sha256(cloudflare_account_token.files.value)
   }
 }
+
+resource "kubernetes_secret_v1" "lume_cellar" {
+  metadata {
+    name      = "lume-cellar-terraform"
+    namespace = kubernetes_namespace_v1.lume.metadata[0].name
+  }
+
+  data = {
+    SENTRY_DSN = sentry_key.cellar.dsn["public"]
+  }
+}
