@@ -175,19 +175,22 @@ resource "cloudflare_account_token" "files" {
 }
 
 locals {
+  # pnpm reads registry tokens from the environment, never from the repo's .npmrc.
+  pnpm_auth = {
+    type = "secret_text"
+    value = jsonencode({
+      "https://npm.pkg.github.com" = { "@cantilevr" = { authToken = var.packages_read_token } }
+    })
+  }
+
   r2_endpoint = "https://${local.account_id}.${cloudflare_r2_bucket.files.jurisdiction}.r2.cloudflarestorage.com"
 
   console_env_vars = {
-    NODE_VERSION  = { type = "plain_text", value = "24" }
-    VITE_API_URL  = { type = "plain_text", value = "https://api.lumeserve.com" }
-    UPLOAD_ORIGIN = { type = "plain_text", value = local.r2_endpoint }
-    FILES_ORIGIN  = { type = "plain_text", value = "https://files.lumeserve.com" }
-    pnpm_config__auth = {
-      type = "secret_text"
-      value = jsonencode({
-        "https://npm.pkg.github.com" = { "@cantilevr" = { authToken = var.packages_read_token } }
-      })
-    }
+    NODE_VERSION      = { type = "plain_text", value = "24" }
+    VITE_API_URL      = { type = "plain_text", value = "https://api.lumeserve.com" }
+    UPLOAD_ORIGIN     = { type = "plain_text", value = local.r2_endpoint }
+    FILES_ORIGIN      = { type = "plain_text", value = "https://files.lumeserve.com" }
+    pnpm_config__auth = local.pnpm_auth
   }
 }
 
@@ -274,4 +277,94 @@ resource "cloudflare_dns_record" "console" {
   content  = cloudflare_pages_project.console.subdomain
   proxied  = true
   ttl      = 1
+}
+
+resource "cloudflare_pages_project" "site" {
+  account_id        = local.account_id
+  name              = "lume-site"
+  production_branch = "main"
+
+  source = {
+    type = "github"
+    config = {
+      owner                          = "cantilevr"
+      repo_name                      = "lume-site"
+      production_branch              = "main"
+      production_deployments_enabled = true
+      preview_deployment_setting     = "all"
+      pr_comments_enabled            = true
+    }
+  }
+
+  build_config = {
+    build_command   = "pnpm run build"
+    destination_dir = "dist"
+    root_dir        = ""
+  }
+
+  deployment_configs = {
+    production = {
+      build_image_major_version = 3
+      env_vars                  = local.site_env_vars
+    }
+    preview = {
+      build_image_major_version = 3
+      env_vars                  = local.site_env_vars
+    }
+  }
+}
+
+locals {
+  site_env_vars = {
+    NODE_VERSION      = { type = "plain_text", value = "24" }
+    pnpm_config__auth = local.pnpm_auth
+  }
+}
+
+resource "cloudflare_pages_domain" "site" {
+  account_id   = local.account_id
+  project_name = cloudflare_pages_project.site.name
+  name         = "lumeserve.com"
+}
+
+resource "cloudflare_dns_record" "site" {
+  zone_id = local.zone_id
+  name    = "lumeserve.com"
+  type    = "CNAME"
+  content = cloudflare_pages_project.site.subdomain
+  proxied = true
+  ttl     = 1
+}
+
+# Proxied so the redirect rule below answers it; nothing behind it is ever reached.
+resource "cloudflare_dns_record" "www" {
+  zone_id = local.zone_id
+  name    = "www.lumeserve.com"
+  type    = "CNAME"
+  content = "lumeserve.com"
+  proxied = true
+  ttl     = 1
+}
+
+resource "cloudflare_ruleset" "redirects" {
+  zone_id = local.zone_id
+  name    = "lume-redirects"
+  kind    = "zone"
+  phase   = "http_request_dynamic_redirect"
+
+  rules = [{
+    ref         = "www_to_apex"
+    description = "www.lumeserve.com to lumeserve.com, same path and query"
+    expression  = "http.host eq \"www.lumeserve.com\""
+    action      = "redirect"
+    action_parameters = {
+      from_value = {
+        status_code           = 301
+        preserve_query_string = true
+        target_url = {
+          expression = "concat(\"https://lumeserve.com\", http.request.uri.path)"
+        }
+      }
+    }
+  }]
 }

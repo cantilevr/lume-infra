@@ -13,7 +13,7 @@ System overview (doc-5); how a version moves from a task to production is in its
 
 | Path | Holds |
 |---|---|
-| `terraform/` | One root module: the Hetzner Cloud (server, firewall, k3s's certificates), Cloudflare (DNS, Pages, R2), Grafana Cloud and Sentry resources, and the Kubernetes Secrets Terraform writes. One file per provider's resources |
+| `terraform/` | One root module: the Hetzner Cloud (server, firewall, k3s's certificates), Cloudflare (DNS, redirect rules, Pages, R2), Grafana Cloud and Sentry resources, and the Kubernetes Secrets Terraform writes. One file per provider's resources |
 | `terraform/admin.auto.tfvars` | The public SSH key allowed into the Hetzner server; public, so committed |
 | `terraform/resend.auto.tfvars` | Resend's DNS record values, copied from Resend's domain page; public, so committed |
 | `bootstrap/` | What is run once, by hand, before Argo CD can take over: `apply.sh` installs Argo CD with ksops from the same chart and values as its application, makes the age key's Secret from your copy of the key, applies the repository credential and the root application; `make-repo-secret.sh` writes the repository credential, encrypted; `make-api-secrets.sh` writes `lume-api`'s hand-made secrets, encrypted. The age key itself is never committed |
@@ -87,7 +87,8 @@ Then, in order, as the tasks that need them come up:
    From then on Argo CD and CI do the rest.
 6. Before Console's Pages project is first applied, install Cloudflare Pages' GitHub app on the
    `cantilevr` organisation, with access to `lume-console`, from Cloudflare's dashboard (Workers &
-   Pages, Connect to Git). Terraform can't make that connection; it only names the repository.
+   Pages, Connect to Git). Terraform can't make that connection; it only names the repository. The
+   site's project needs `lume-site` added to the app's repositories the same way.
 
 ## Terraform's state
 
@@ -133,10 +134,10 @@ The GitHub Actions secrets CI uses:
 |---|---|
 | `HCLOUD_TOKEN` | A read and write API token of the Hetzner Cloud project `lume` |
 | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | The state bucket |
-| `CLOUDFLARE_API_TOKEN` | For `lumeserve.com`: Zone Settings, DNS, SSL and Certificates (which revoked the origin certificate), all edit; for the account: Cloudflare Pages, Workers R2 Storage and Account API Tokens (the files bucket's keys), and Cloudflare Tunnel, edit |
+| `CLOUDFLARE_API_TOKEN` | For `lumeserve.com`: Zone Settings, DNS, SSL and Certificates (which revoked the origin certificate) and Single Redirect (the site's `www` redirect), all edit; for the account: Cloudflare Pages, Workers R2 Storage and Account API Tokens (the files bucket's keys), and Cloudflare Tunnel, edit |
 | `GRAFANA_CLOUD_TOKEN` | A Grafana Cloud access policy token that can read the stack, create access policies and their tokens (Alloy's, synthetic monitoring's), and create the stack's service account `lume-terraform`, which manages the alerts (see Alerts) |
 | `SENTRY_AUTH_TOKEN` | A Sentry user auth token with `project:admin`, `org:read` and `alerts:write`, for the projects, their keys and rate limits, and the alerts; an organisation token can't take `project:admin` |
-| `PACKAGES_READ_TOKEN` | The `read:packages` token, handed to Console's Pages build through the Terraform variable `packages_read_token` |
+| `PACKAGES_READ_TOKEN` | The `read:packages` token, handed to Console's and the site's Pages builds through the Terraform variable `packages_read_token` |
 | `LUME_BOT_CLIENT_ID`, `LUME_BOT_PRIVATE_KEY` | `lume-bot`, for the pull request comments |
 | `ALERT_EMAIL` | The address alerts that aren't urgent are emailed to |
 
@@ -267,7 +268,7 @@ records.
 
 | Setting | Value |
 |---|---|
-| SSL | Full (strict): Cloudflare reaches an origin over TLS and checks its certificate. It applies to `console` (Pages) and `files` (R2); `api` comes through the tunnel (see The tunnel) |
+| SSL | Full (strict): Cloudflare reaches an origin over TLS and checks its certificate. It applies to `lumeserve.com` and `console` (Pages) and `files` (R2); `api` comes through the tunnel (see The tunnel) |
 | Always Use HTTPS | On |
 | Minimum TLS version | 1.2 |
 
@@ -329,6 +330,21 @@ A branch or pull request gets a preview build at Cloudflare's own address.
 | `pnpm_config__auth` | A secret, `{"https://npm.pkg.github.com":{"@cantilevr":{"authToken":"<the read:packages token>"}}}`, so pnpm installs `@cantilevr` packages: pnpm reads registry tokens from the environment, never from the repo's `.npmrc` | The same |
 
 Sentry's release is the commit, which Pages gives every build as `CF_PAGES_COMMIT_SHA`.
+
+## The site
+
+Cloudflare Pages builds and serves lume-site the same way: the project `lume-site`, built from
+`cantilevr/lume-site` with `main` as its production branch, running `pnpm run build` on build image v3
+and serving `dist`, with its Pages Functions from `functions/`. It is served at `lumeserve.com`, its
+custom domain, with a proxied CNAME at the zone's apex to the project's `pages.dev` address, which
+Cloudflare flattens. A branch or pull request gets a preview build at Cloudflare's own address.
+
+Its build variables are the same in production and preview: `NODE_VERSION`, `24`, and
+`pnpm_config__auth`, the secret Console's build gets. The site has no Sentry.
+
+`www.lumeserve.com` is a proxied CNAME to `lumeserve.com`, which nothing reaches: the zone's redirect
+rules, the ruleset `lume-redirects` in the `http_request_dynamic_redirect` phase, answer it with a 301
+to `https://lumeserve.com` with the same path and query string. A new redirect is a new rule there.
 
 ## Monitoring
 
