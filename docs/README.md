@@ -169,7 +169,7 @@ short-lived token from them. It authors:
 
 lume runs on one Hetzner Cloud server running k3s, in the project `lume`, which you made by hand
 (One-time steps). There is no load balancer and no Ingress: the Cloudflare tunnel routes
-`api.lumeserve.com` straight to `lume-api`'s Service (see The tunnel). DigitalOcean, where lume ran
+`api.lumeserve.com` straight to `lume-api`'s Service, and `cellar.lumeserve.com` to `lume-cellar`'s (see The tunnel). DigitalOcean, where lume ran
 before, is gone.
 
 | Piece | Is |
@@ -294,7 +294,7 @@ records.
 
 | Setting | Value |
 |---|---|
-| SSL | Full (strict): Cloudflare reaches an origin over TLS and checks its certificate. It applies to `lumeserve.com` and `console` (Pages) and `files` (R2); `api` comes through the tunnel (see The tunnel) |
+| SSL | Full (strict): Cloudflare reaches an origin over TLS and checks its certificate. It applies to `lumeserve.com` and `console` (Pages) and `files` (R2); `api` and `cellar` come through the tunnel (see The tunnel) |
 | Always Use HTTPS | On |
 | Minimum TLS version | 1.2 |
 
@@ -314,21 +314,23 @@ is a new rule.
 
 ## The tunnel
 
-`api.lumeserve.com` reaches `lume-api` through a Cloudflare Tunnel, `lume-tunnel`, so nothing in the
-cluster accepts a connection from the internet (the firewall lets in only the Kubernetes API).
-Terraform holds the tunnel and its configuration, which Cloudflare keeps (`config_src = "cloudflare"`):
-`api.lumeserve.com` goes to `http://lume-api.lume.svc.cluster.local:8080`, and any other hostname gets a
-404. The `api` record is a proxied CNAME to `<tunnel id>.cfargotunnel.com`. A new public hostname is a
-new rule there, before the 404, and a new record.
+`api.lumeserve.com` reaches `lume-api`, and `cellar.lumeserve.com` reaches `lume-cellar`, through a
+Cloudflare Tunnel, `lume-tunnel`, so nothing in the cluster accepts a connection from the internet (the
+firewall lets in only the Kubernetes API). Terraform holds the tunnel and its configuration, which
+Cloudflare keeps (`config_src = "cloudflare"`): `api.lumeserve.com` goes to
+`http://lume-api.lume.svc.cluster.local:8080`, `cellar.lumeserve.com` to
+`http://lume-cellar.lume.svc.cluster.local:3000`, and any other hostname gets a 404. The `api` and
+`cellar` records are proxied CNAMEs to `<tunnel id>.cfargotunnel.com`. A new public hostname is a new
+rule there, before the 404, and a new record.
 
 cloudflared, two replicas from `charts/cloudflared` with the image's tag pinned in
 `environments/production/cloudflared/values.yaml`, connects out to Cloudflare with the tunnel's token,
 from the Secret `cloudflared-token`; it doesn't update itself (`--no-autoupdate`). Each replica is ready
 once it holds a connection to Cloudflare (`/ready` on its metrics port, 2000), and is restarted when it
 loses it for 30 seconds; it asks for 20m of CPU and 64 Mi, with 128 Mi as its limit. Each replica holds
-its own connections, and either one's can carry requests, so the API keeps answering while one restarts.
+its own connections, and either one's can carry requests, so the API and lume-cellar keep answering while one restarts.
 It has no service account token, since it never calls Kubernetes. Behind the tunnel, Cloudflare
-still terminates TLS for `api`; the zone's Full (strict) setting no longer applies to it, since no
+still terminates TLS for `api` and `cellar`; the zone's Full (strict) setting doesn't apply to them, since no
 origin certificate is involved.
 
 ## Files
@@ -439,6 +441,7 @@ which publishes its results through the access policy `lume-synthetic-monitoring
 | API keeps restarting | `urgent` | `lume-api` restarts 3 times in 15 minutes | `kube_pod_container_status_restarts_total` |
 | Node out of memory | `urgent` | Above 90% for 10 minutes | Node Exporter's memory |
 | Node out of disk | `urgent` | The root filesystem above 90% | Node Exporter's filesystem |
+| lume-cellar keeps restarting | `email` | `lume-cellar` restarts 3 times in 15 minutes | `kube_pod_container_status_restarts_total` |
 | Errors rising | `email` | More than 1% of requests to `lume` answer 5xx, over 5 minutes, for 15 minutes | `http_server_requests_seconds_count` |
 | An event can't be delivered | `email` | A listener has an event that failed 10 times | `lume_event_stuck` |
 | A job failed | `email` | A job's run ends in an error, in the last 10 minutes | `lume_job_run_seconds_count{outcome="failed"}` |

@@ -109,6 +109,10 @@ resource "cloudflare_zero_trust_tunnel_cloudflared_config" "lume" {
         service  = "http://lume-api.lume.svc.cluster.local:8080"
       },
       {
+        hostname = "cellar.lumeserve.com"
+        service  = "http://lume-cellar.lume.svc.cluster.local:3000"
+      },
+      {
         service = "http_status:404"
       },
     ]
@@ -123,6 +127,15 @@ data "cloudflare_zero_trust_tunnel_cloudflared_token" "lume" {
 resource "cloudflare_dns_record" "api" {
   zone_id = local.zone_id
   name    = "api.lumeserve.com"
+  type    = "CNAME"
+  content = "${cloudflare_zero_trust_tunnel_cloudflared.lume.id}.cfargotunnel.com"
+  proxied = true
+  ttl     = 1
+}
+
+resource "cloudflare_dns_record" "cellar" {
+  zone_id = local.zone_id
+  name    = "cellar.lumeserve.com"
   type    = "CNAME"
   content = "${cloudflare_zero_trust_tunnel_cloudflared.lume.id}.cfargotunnel.com"
   proxied = true
