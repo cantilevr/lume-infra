@@ -464,7 +464,7 @@ projects and their keys. Each project's team is `cantilevr`, since CI's token ca
 |---|---|---|---|
 | `lume-api` | `java-spring-boot` | 100 events a day | `SENTRY_DSN` in `lume-api-terraform` |
 | `lume-console` | `javascript-react` | 40 events a day | The output `console_sentry_dsn`, for Console's build |
-| `lume-cellar` | `javascript-nextjs` | 20 events a day | Not yet: its pod's Secret comes with the chart |
+| `lume-cellar` | `javascript-nextjs` | 20 events a day | `SENTRY_DSN` in `lume-cellar-terraform` |
 
 Each project has one key, Terraform's, and no default key. The limits keep a looping bug from using up
 the month's 5,000 errors: all three looping all month send 4,960. Each project's alert, `A new error in
