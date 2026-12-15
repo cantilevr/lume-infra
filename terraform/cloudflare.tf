@@ -410,3 +410,28 @@ resource "cloudflare_ruleset" "redirects" {
     }
   }]
 }
+
+resource "cloudflare_ruleset" "cache" {
+  zone_id = local.zone_id
+  name    = "lume-cache"
+  kind    = "zone"
+  phase   = "http_request_cache_settings"
+
+  rules = [{
+    ref         = "cellar_resized_photos"
+    description = "lume-cellar's resized photos, fresh for 30 days; errors never kept"
+    expression  = "http.host eq \"cellar.lumeserve.com\" and http.request.uri.path eq \"/_next/image\""
+    action      = "set_cache_settings"
+    action_parameters = {
+      cache = true
+      edge_ttl = {
+        mode    = "override_origin"
+        default = 2592000
+        status_code_ttl = [{
+          status_code_range = { from = 400, to = 599 }
+          value             = -1
+        }]
+      }
+    }
+  }]
+}

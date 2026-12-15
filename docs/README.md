@@ -13,7 +13,7 @@ System overview (doc-5); how a version moves from a task to production is in its
 
 | Path | Holds |
 |---|---|
-| `terraform/` | One root module: the Hetzner Cloud (server, firewall, k3s's certificates), Cloudflare (DNS, redirect rules, Email Routing, Pages, R2), Grafana Cloud and Sentry resources, and the Kubernetes Secrets Terraform writes. One file per provider's resources |
+| `terraform/` | One root module: the Hetzner Cloud (server, firewall, k3s's certificates), Cloudflare (DNS, redirect and cache rules, Email Routing, Pages, R2), Grafana Cloud and Sentry resources, and the Kubernetes Secrets Terraform writes. One file per provider's resources |
 | `terraform/admin.auto.tfvars` | The public SSH key allowed into the Hetzner server; public, so committed |
 | `terraform/resend.auto.tfvars` | Resend's DNS record values, copied from Resend's domain page; public, so committed |
 | `bootstrap/` | What is run once, by hand, before Argo CD can take over: `apply.sh` installs Argo CD with ksops from the same chart and values as its application, makes the age key's Secret from your copy of the key, applies the repository credential and the root application; `make-repo-secret.sh` writes the repository credential, encrypted; `make-api-secrets.sh` writes `lume-api`'s hand-made secrets, encrypted. The age key itself is never committed |
@@ -137,7 +137,7 @@ The GitHub Actions secrets CI uses:
 |---|---|
 | `HCLOUD_TOKEN` | A read and write API token of the Hetzner Cloud project `lume` |
 | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | The state bucket |
-| `CLOUDFLARE_API_TOKEN` | For `lumeserve.com`: Zone Settings, DNS, SSL and Certificates (which revoked the origin certificate), Single Redirect (the site's `www` redirect) and Email Routing Rules, all edit; for the account: Cloudflare Pages, Workers R2 Storage and Account API Tokens (the files bucket's keys), Cloudflare Tunnel and Email Routing Addresses, edit |
+| `CLOUDFLARE_API_TOKEN` | For `lumeserve.com`: Zone Settings, DNS, SSL and Certificates (which revoked the origin certificate), Single Redirect (the site's `www` redirect), Cache Rules (lume-cellar's resized photos) and Email Routing Rules, all edit; for the account: Cloudflare Pages, Workers R2 Storage and Account API Tokens (the files bucket's keys), Cloudflare Tunnel and Email Routing Addresses, edit |
 | `GRAFANA_CLOUD_TOKEN` | A Grafana Cloud access policy token that can read the stack, create access policies and their tokens (Alloy's, synthetic monitoring's), and create the stack's service account `lume-terraform`, which manages the alerts (see Alerts) |
 | `SENTRY_AUTH_TOKEN` | A Sentry user auth token with `project:admin`, `org:read` and `alerts:write`, for the projects, their keys and rate limits, and the alerts; an organisation token can't take `project:admin` |
 | `PACKAGES_READ_TOKEN` | The `read:packages` token, handed to Console's and the site's Pages builds through the Terraform variable `packages_read_token` |
@@ -286,6 +286,15 @@ image cache, `/app/.next/cache`, an `emptyDir` that a restart empties. It asks f
 JSON log lines reach Loki as every pod's do (see Monitoring). A new setting goes into this table,
 and its value into `environments/production/lume-cellar/`, in a `lume-infra` task the app's task
 depends on.
+
+Cloudflare keeps lume-cellar's resized photos, `/_next/image` on `cellar.lumeserve.com`, for up to 30
+days, as its `minimumCacheTTL` says: the zone's cache rules, the ruleset `lume-cache` in the
+`http_request_cache_settings` phase, make that path cacheable, since Cloudflare doesn't cache a path with
+no file extension by default, and set its edge TTL to 30 days whatever the origin's `Cache-Control` says;
+a 4xx or 5xx is never kept. A photo seldom asked for can leave Cloudflare's cache sooner, since Cloudflare
+evicts by use. The cache key is Cloudflare's default, so each `url`, `w` and `q` in the query string is
+its own entry. The rule doesn't set the browser's TTL: it is the origin's `Cache-Control`, with the zone's
+Browser Cache TTL as its minimum. A new cache rule is a new rule there.
 
 ## The zone
 
