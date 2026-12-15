@@ -115,6 +115,13 @@ locals {
     }
   }
   email_rules = {
+    "lume-cellar keeps restarting" = {
+      expr      = "max(increase(kube_pod_container_status_restarts_total{namespace=\"lume\", container=\"lume-cellar\"}[15m]))"
+      op        = "gt"
+      threshold = 2.5
+      for       = "0s"
+      summary   = "lume-cellar's pod restarted 3 times or more in 15 minutes"
+    }
     "Errors rising" = {
       expr      = "sum(rate(http_server_requests_seconds_count{namespace=\"lume\", status=~\"5..\"}[5m])) / sum(rate(http_server_requests_seconds_count{namespace=\"lume\"}[5m]))"
       op        = "gt"
