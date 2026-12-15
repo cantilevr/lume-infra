@@ -287,12 +287,14 @@ JSON log lines reach Loki as every pod's do (see Monitoring). A new setting goes
 and its value into `environments/production/lume-cellar/`, in a `lume-infra` task the app's task
 depends on.
 
-Cloudflare keeps lume-cellar's resized photos, `/_next/image` on `cellar.lumeserve.com`, for 30 days, as
-its `minimumCacheTTL` says: the zone's cache rules, the ruleset `lume-cache` in the
+Cloudflare keeps lume-cellar's resized photos, `/_next/image` on `cellar.lumeserve.com`, for up to 30
+days, as its `minimumCacheTTL` says: the zone's cache rules, the ruleset `lume-cache` in the
 `http_request_cache_settings` phase, make that path cacheable, since Cloudflare doesn't cache a path with
 no file extension by default, and set its edge TTL to 30 days whatever the origin's `Cache-Control` says;
-a 3xx, 4xx or 5xx is never kept. The cache key is Cloudflare's default, so each `url`, `w` and `q` in the
-query string is its own entry; the browser's TTL is the origin's. A new cache rule is a new rule there.
+a 4xx or 5xx is never kept. A photo seldom asked for can leave Cloudflare's cache sooner, since Cloudflare
+evicts by use. The cache key is Cloudflare's default, so each `url`, `w` and `q` in the query string is
+its own entry. The rule doesn't set the browser's TTL: it is the origin's `Cache-Control`, with the zone's
+Browser Cache TTL as its minimum. A new cache rule is a new rule there.
 
 ## The zone
 

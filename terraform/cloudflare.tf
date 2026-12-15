@@ -419,7 +419,7 @@ resource "cloudflare_ruleset" "cache" {
 
   rules = [{
     ref         = "cellar_resized_photos"
-    description = "lume-cellar's resized photos, kept 30 days; errors never"
+    description = "lume-cellar's resized photos, fresh for 30 days; errors never kept"
     expression  = "http.host eq \"cellar.lumeserve.com\" and http.request.uri.path eq \"/_next/image\""
     action      = "set_cache_settings"
     action_parameters = {
@@ -428,7 +428,7 @@ resource "cloudflare_ruleset" "cache" {
         mode    = "override_origin"
         default = 2592000
         status_code_ttl = [{
-          status_code_range = { from = 300, to = 599 }
+          status_code_range = { from = 400, to = 599 }
           value             = -1
         }]
       }
