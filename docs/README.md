@@ -170,8 +170,7 @@ short-lived token from them. It authors:
 lume runs on one Hetzner Cloud server running k3s, in the project `lume`, which you made by hand
 (One-time steps). There is no load balancer and no Ingress: the Cloudflare tunnel routes
 `api.lumeserve.com` straight to `lume-api`'s Service, and `cellar.lumeserve.com` to `lume-cellar`'s
-(see The tunnel). DigitalOcean, where lume ran
-before, is gone.
+(see The tunnel). DigitalOcean, where lume ran before, is gone.
 
 | Piece | Is |
 |---|---|
