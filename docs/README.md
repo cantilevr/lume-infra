@@ -17,7 +17,7 @@ System overview (doc-5); how a version moves from a task to production is in its
 | `terraform/admin.auto.tfvars` | The public SSH key allowed into the Hetzner server; public, so committed |
 | `terraform/resend.auto.tfvars` | Resend's DNS record values, copied from Resend's domain page; public, so committed |
 | `bootstrap/` | What is run once, by hand, before Argo CD can take over: `apply.sh` installs Argo CD with ksops from the same chart and values as its application, makes the age key's Secret from your copy of the key, applies the repository credential and the root application; `make-repo-secret.sh` writes the repository credential, encrypted; `make-api-secrets.sh` writes `lume-api`'s hand-made secrets, encrypted. The age key itself is never committed |
-| `apps/` | Argo CD's applications, as a Helm chart, following `main`: the root, `lume-root`, which manages itself and reads this folder, and one per chart. Each has two sources: the chart, with its values in `environments/production/<app>/`, and that folder, built by kustomize with ksops |
+| `apps/` | Argo CD's applications, as a Helm chart, following `main`: the root, `lume-root`, which manages itself and reads this folder, and one per chart. Each has two sources: the chart, with its values in `environments/production/<app>/`, and that folder: built by kustomize with ksops for an app with hand-made secrets, or only a reference to it (`ref: values`) for an app without (`lume-db`, `lume-cellar`) |
 | `charts/<app>/` | A Helm chart per app: `lume-api`, `lume-db` (the database's CloudNativePG `Cluster`), `lume-cellar` |
 | `environments/production/<app>/values.yaml` | The app's version (its image tag), its configuration, and nothing secret |
 | `environments/production/<app>/secrets.sops.yaml` | The app's hand-made secrets, as Kubernetes Secrets encrypted with SOPS |
@@ -34,7 +34,7 @@ values in `environments/production/`:
 | The Barman Cloud plugin | CloudNativePG's plugin that backs the database up to R2 (see The database), in `cnpg-system`, next to the operator |
 | cert-manager | Issues the certificates the plugin and the operator talk over, with the plugin chart's own self-signed issuer, in `cert-manager` |
 | cloudflared | The Cloudflare tunnel's connector (see The tunnel), from `charts/cloudflared`, in `cloudflared` |
-| Grafana Alloy | From Grafana's Kubernetes monitoring chart, in `monitoring`: the cluster's, the API's, lume-cellar's and the database's logs, metrics and traces to Grafana Cloud (see Monitoring) |
+| Grafana Alloy | From Grafana's Kubernetes monitoring chart, in `monitoring`: the cluster's, the API's and the database's logs, metrics and traces, and lume-cellar's logs to Grafana Cloud (see Monitoring) |
 
 ## How a change reaches production
 
@@ -279,7 +279,7 @@ lume-cellar has no hand-made secret, so its application's only other source is t
 `$values`; its image is pulled with `ghcr-pull`, the same pull secret as the API's. One replica,
 replaced without dropping to none, in `lume`. Its startup, liveness and readiness probes read
 `/_health` on port 3000, so a pod whose health check keeps failing is restarted; its Service,
-`lume-cellar`, exposes port 3000. It runs as uid 1000, the image's owner, with a read-only root
+`lume-cellar`, exposes port 3000. It has no service account token, since it never calls Kubernetes. It runs as uid and gid 1000, the image's owner, with a read-only root
 filesystem, except Next.js's image cache, `/app/.next/cache`, an `emptyDir` that a restart empties. It
 asks for 50m of CPU and 256Mi, with 256Mi as its memory limit. It has no metrics (lume-cellar's
 conventions, Running); its JSON log lines reach Loki as every pod's do (see Monitoring). A new setting
