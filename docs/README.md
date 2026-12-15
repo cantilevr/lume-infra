@@ -281,10 +281,12 @@ TXT on `resend._domainkey`, their values in `resend.auto.tfvars`; and a DMARC TX
 `resend.auto.tfvars`.
 
 lume receives mail through Cloudflare Email Routing, which `cloudflare_email_routing_dns` turns on for
-the zone: Cloudflare adds and locks its own MX records and SPF TXT at the apex, so they aren't written in
-Terraform. One rule, `lume-privacidade`, forwards `privacidade@lumeserve.com`, lume's contact address in
-the legal texts, to `ALERT_EMAIL`, the one destination address, which Cloudflare forwards to only once
-it is verified (One-time steps). There is no catch-all: mail to any other address bounces. A new address
+the zone: Cloudflare adds and locks its own records (the MX records and SPF TXT at the apex, and a DKIM
+TXT on a `_domainkey` name of its own), so they aren't written in Terraform. One rule,
+`lume-privacidade`, forwards `privacidade@lumeserve.com`, lume's contact address in the legal texts, to
+`ALERT_EMAIL`, the one destination address, which Cloudflare forwards to only once it is verified
+(One-time steps). Changing `ALERT_EMAIL` replaces the destination with a new one, which nothing reaches
+until its link is clicked too. There is no catch-all: mail to any other address bounces. A new address
 is a new rule.
 
 ## The tunnel
