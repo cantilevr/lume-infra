@@ -423,8 +423,9 @@ which publishes its results through the access policy `lume-synthetic-monitoring
 
 - **The uptime checks**, one per app in `uptime_checks`: `lume-api-health`,
   `GET https://api.lumeserve.com/health`, and `lume-cellar-health`,
-  `GET https://cellar.lumeserve.com/_health`, each every 2 minutes from Frankfurt (probe 22) and London (21), failing on anything but a 2xx over TLS.
-  That is 43,200 runs a month each, 86,400 of the free tier's 100,000.
+  `GET https://cellar.lumeserve.com/_health`, each every 2 minutes from Frankfurt (probe 22) and London
+  (21), failing on anything but a 2xx over TLS. That is 43,200 runs a month each, 86,400 of the free
+  tier's 100,000.
 - **Contact points**: `lume-email` emails `ALERT_EMAIL`; `lume-urgent` sends to Grafana IRM's
   integration `lume-urgent`, whose escalation chain `lume-urgent` notifies you with your important
   notification rule, a push from the IRM app.
@@ -453,6 +454,8 @@ which publishes its results through the access policy `lume-synthetic-monitoring
 | A free tier running out | `email` | Metrics series, logs or traces pass 80% of the free tier, from the latest figures of the last 7 days | `grafanacloud_org_*` in `grafanacloud-usage` |
 | Telemetry stopped | `email` | No node metrics for 10 minutes, so Alloy may have stopped | `node_memory_MemTotal_bytes` |
 
+An unreachable rule counts the probes whose latest run failed and fires at two, so one probe failing while
+the other has stopped reporting doesn't page.
 Synthetic monitoring is left out of "A free tier running out": its use is fixed, at about 86%.
 "A job failed" also counts a job's first failure since the API started, whose series is new.
 

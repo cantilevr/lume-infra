@@ -95,8 +95,8 @@ locals {
   }
   urgent_rules = merge({
     for name, check in local.uptime_checks : "${name} unreachable" => {
-      expr      = "max(probe_success{job=\"${check.job}\"})"
-      op        = "lt"
+      expr      = "count(max by (probe) (probe_success{job=\"${check.job}\"}) < 1)"
+      op        = "gt"
       threshold = 1
       for       = "0s"
       summary   = "${trimprefix(check.target, "https://")} fails from both Frankfurt and London"
