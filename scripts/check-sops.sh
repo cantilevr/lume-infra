@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# Every secrets.sops.yaml must be SOPS-encrypted: in each of its documents, SOPS metadata and no plain
-# value outside it.
-# With no arguments it checks every secrets.sops.yaml in the repo; otherwise, the files given.
+# scripts/check-sops.sh [file ...]: with no files, every secrets.sops.yaml in the repo
 set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
