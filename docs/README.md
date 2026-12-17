@@ -312,10 +312,12 @@ TXT on `resend._domainkey`, their values in `resend.auto.tfvars`; and a DMARC TX
 `p=none`, which only reports. None is proxied. If Resend's records change, copy the new values into
 `resend.auto.tfvars`.
 
-lume receives mail through Cloudflare Email Routing, which `cloudflare_email_routing_dns` turns on for
-the zone, imported into Terraform since it was already on. It is given no name: Cloudflare takes a
-name as a subdomain to turn on, and refuses the apex with code 2007. Cloudflare adds and locks its own records (the MX records and SPF TXT at the apex, and a
-DKIM TXT on a `_domainkey` name of its own), so they aren't written in Terraform. One rule,
+lume receives mail through Cloudflare Email Routing, on for the zone. Terraform holds it as
+`cloudflare_email_routing_dns`, imported since it was already on, so Terraform doesn't notice if it is
+turned off. It has no name: on a zone where it is off, creating it with no name turns it on for the
+apex, while Cloudflare takes a name as a subdomain and refuses the apex's (code 2007). Cloudflare adds
+and locks its own records (the MX records and SPF TXT at the apex, and a DKIM TXT on a `_domainkey`
+name of its own), so they aren't written in Terraform. One rule,
 `lume-privacidade`, forwards `privacidade@lumeserve.com`, lume's contact address in the legal texts, to
 `ALERT_EMAIL`, the one destination address, which Cloudflare forwards to only once it is verified
 (One-time steps). Changing `ALERT_EMAIL` replaces the destination with a new one, which nothing reaches
@@ -434,8 +436,10 @@ which publishes its results through the access policy `lume-synthetic-monitoring
 - **The uptime checks**, one per app in `uptime_checks`: `lume-api-health`,
   `GET https://api.lumeserve.com/health`, and `lume-cellar-health`,
   `GET https://cellar.lumeserve.com/_health`, each every 4 minutes from Frankfurt (probe 22) and London
-  (21), failing on anything but a 2xx over TLS. That is 22,320 runs a month each, as Grafana counts
-  them over 31 days: 44,640 of the free tier's 100,000.
+  (21), failing on anything but a 2xx over TLS. Grafana's checks page shows 22,320 runs a month each,
+  44,640 together, of the free tier's 100,000; but its quota counted the API's check alone, every 2
+  minutes, as 86,400 when it refused lume-cellar's, twice what that page showed for it. By the quota's
+  count the two checks take about 86,400, so there is no room for a third.
 - **Contact points**: `lume-email` emails `ALERT_EMAIL`; `lume-urgent` sends to Grafana IRM's
   integration `lume-urgent`, whose escalation chain `lume-urgent` notifies you with your important
   notification rule, a push from the IRM app.
@@ -466,7 +470,7 @@ which publishes its results through the access policy `lume-synthetic-monitoring
 
 An unreachable rule counts the probes whose latest run failed and fires at two, so one probe failing while
 the other has stopped reporting doesn't page.
-Synthetic monitoring is left out of "A free tier running out": its use is fixed, at about 45%.
+Synthetic monitoring is left out of "A free tier running out": its use is fixed, at about 86% by its quota's count.
 "A job failed" also counts a job's first failure since the API started, whose series is new.
 
 ## Sentry
@@ -482,9 +486,9 @@ projects and their keys. Each project's team is `cantilevr`, since CI's token ca
 | `lume-cellar` | `javascript-nextjs` | `SENTRY_DSN` in `lume-cellar-terraform` |
 
 Each project has one key, Terraform's, and no default key. The keys have no rate limit, since the
-Developer plan has none, so a looping bug can use up the month's 5,000 errors. Each project's alert, `A
-new error in <project>`, emails its members when its error monitor sees a new issue (`first_seen_event`). Those of
-`lume-api` and Console are Sentry's default alerts, imported into Terraform; Sentry's own default triggers
+Developer plan has none, so a looping bug can use up the month's 5,000 errors. Each project's alert,
+`A new error in <project>`, emails its members when its error monitor sees a new issue
+(`first_seen_event`). Those of `lume-api` and Console are Sentry's default alerts, imported into Terraform; Sentry's own default triggers
 only on high-priority issues. `lume-cellar`'s is made by Terraform, and its project is made without
 Sentry's default alert (`default_rules = false`), so a new error sends one email. `lume-cellar`'s project
 keeps no IP address (`scrub_ip_addresses`), as its conventions ask.
