@@ -4,8 +4,7 @@ image:
 
 replicas: 1
 
-# Spring properties by their names in lume-api's docs/configuration.md; the chart turns each into
-# Spring's environment variable.
+# Spring properties by their names in lume-api's docs/configuration.md.
 config: {}
 
 resources:

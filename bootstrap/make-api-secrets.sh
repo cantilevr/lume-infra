@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # bootstrap/make-api-secrets.sh <GitHub user for the pull token>
-# Reads RESEND_API_KEY, LUME_API_KEY and GHCR_TOKEN (read:packages) from the environment; stores the
-# admin key only as its SHA-256.
+# Reads RESEND_API_KEY, LUME_API_KEY and GHCR_TOKEN (read:packages) from the environment.
 set -euo pipefail
 
 user=${1:?usage: bootstrap/make-api-secrets.sh <GitHub user for the pull token>}
