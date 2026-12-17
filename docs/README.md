@@ -313,8 +313,8 @@ TXT on `resend._domainkey`, their values in `resend.auto.tfvars`; and a DMARC TX
 `resend.auto.tfvars`.
 
 lume receives mail through Cloudflare Email Routing, which `cloudflare_email_routing_dns` turns on for
-the zone. It is given no name: Cloudflare takes a name as a subdomain to turn on, and refuses the apex
-with code 2007. Cloudflare adds and locks its own records (the MX records and SPF TXT at the apex, and a
+the zone, imported into Terraform since it was already on. It is given no name: Cloudflare takes a
+name as a subdomain to turn on, and refuses the apex with code 2007. Cloudflare adds and locks its own records (the MX records and SPF TXT at the apex, and a
 DKIM TXT on a `_domainkey` name of its own), so they aren't written in Terraform. One rule,
 `lume-privacidade`, forwards `privacidade@lumeserve.com`, lume's contact address in the legal texts, to
 `ALERT_EMAIL`, the one destination address, which Cloudflare forwards to only once it is verified
