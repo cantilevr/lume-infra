@@ -367,7 +367,7 @@ A branch or pull request gets a preview build at Cloudflare's own address.
 
 | Build variable | Production | Preview |
 |---|---|---|
-| `NODE_VERSION` | `24` | `24` |
+| `NODE_VERSION` | `26` | `26` |
 | `VITE_API_URL` | `https://api.lumeserve.com` | The same |
 | `VITE_SENTRY_DSN` | The output `console_sentry_dsn` | Not set, so previews send nothing to Sentry |
 | `VITE_SENTRY_ENVIRONMENT` | `production` | `preview` |
@@ -385,7 +385,7 @@ and serving `dist`, with its Pages Functions from `functions/`. It is served at 
 custom domain, with a proxied CNAME at the zone's apex to the project's `pages.dev` address, which
 Cloudflare flattens. A branch or pull request gets a preview build at Cloudflare's own address.
 
-Its build variables are the same in production and preview: `NODE_VERSION`, `24`, and
+Its build variables are the same in production and preview: `NODE_VERSION`, `26`, and
 `pnpm_config__auth`, the secret Console's build gets. The site has no Sentry.
 
 `www.lumeserve.com` is a proxied CNAME to `lumeserve.com`, which nothing reaches: the zone's redirect

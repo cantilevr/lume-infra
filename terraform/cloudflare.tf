@@ -228,7 +228,7 @@ locals {
   r2_endpoint = "https://${local.account_id}.${cloudflare_r2_bucket.files.jurisdiction}.r2.cloudflarestorage.com"
 
   console_env_vars = {
-    NODE_VERSION      = { type = "plain_text", value = "24" }
+    NODE_VERSION      = { type = "plain_text", value = "26" }
     VITE_API_URL      = { type = "plain_text", value = "https://api.lumeserve.com" }
     UPLOAD_ORIGIN     = { type = "plain_text", value = local.r2_endpoint }
     FILES_ORIGIN      = { type = "plain_text", value = "https://files.lumeserve.com" }
@@ -358,7 +358,7 @@ resource "cloudflare_pages_project" "site" {
 
 locals {
   site_env_vars = {
-    NODE_VERSION      = { type = "plain_text", value = "24" }
+    NODE_VERSION      = { type = "plain_text", value = "26" }
     pnpm_config__auth = local.pnpm_auth
   }
 }
