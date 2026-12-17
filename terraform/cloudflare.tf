@@ -63,9 +63,9 @@ resource "cloudflare_dns_record" "dmarc" {
   ttl     = 1
 }
 
+# No name: Cloudflare takes a name as a subdomain to enable, and refuses the apex (code 2007).
 resource "cloudflare_email_routing_dns" "lume" {
   zone_id = local.zone_id
-  name    = "lumeserve.com"
 }
 
 resource "cloudflare_email_routing_address" "inbox" {

@@ -313,8 +313,9 @@ TXT on `resend._domainkey`, their values in `resend.auto.tfvars`; and a DMARC TX
 `resend.auto.tfvars`.
 
 lume receives mail through Cloudflare Email Routing, which `cloudflare_email_routing_dns` turns on for
-the zone: Cloudflare adds and locks its own records (the MX records and SPF TXT at the apex, and a DKIM
-TXT on a `_domainkey` name of its own), so they aren't written in Terraform. One rule,
+the zone. It is given no name: Cloudflare takes a name as a subdomain to turn on, and refuses the apex
+with code 2007. Cloudflare adds and locks its own records (the MX records and SPF TXT at the apex, and a
+DKIM TXT on a `_domainkey` name of its own), so they aren't written in Terraform. One rule,
 `lume-privacidade`, forwards `privacidade@lumeserve.com`, lume's contact address in the legal texts, to
 `ALERT_EMAIL`, the one destination address, which Cloudflare forwards to only once it is verified
 (One-time steps). Changing `ALERT_EMAIL` replaces the destination with a new one, which nothing reaches
@@ -433,8 +434,8 @@ which publishes its results through the access policy `lume-synthetic-monitoring
 - **The uptime checks**, one per app in `uptime_checks`: `lume-api-health`,
   `GET https://api.lumeserve.com/health`, and `lume-cellar-health`,
   `GET https://cellar.lumeserve.com/_health`, each every 4 minutes from Frankfurt (probe 22) and London
-  (21), failing on anything but a 2xx over TLS. That is 21,600 runs a month each, 43,200 of the free
-  tier's 100,000.
+  (21), failing on anything but a 2xx over TLS. That is 22,320 runs a month each, as Grafana counts
+  them over 31 days: 44,640 of the free tier's 100,000.
 - **Contact points**: `lume-email` emails `ALERT_EMAIL`; `lume-urgent` sends to Grafana IRM's
   integration `lume-urgent`, whose escalation chain `lume-urgent` notifies you with your important
   notification rule, a push from the IRM app.
@@ -465,7 +466,7 @@ which publishes its results through the access policy `lume-synthetic-monitoring
 
 An unreachable rule counts the probes whose latest run failed and fires at two, so one probe failing while
 the other has stopped reporting doesn't page.
-Synthetic monitoring is left out of "A free tier running out": its use is fixed, at about 43%.
+Synthetic monitoring is left out of "A free tier running out": its use is fixed, at about 45%.
 "A job failed" also counts a job's first failure since the API started, whose series is new.
 
 ## Sentry
