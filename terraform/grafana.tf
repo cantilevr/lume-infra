@@ -209,7 +209,7 @@ resource "grafana_synthetic_monitoring_check" "health" {
   job       = each.value.job
   target    = each.value.target
   enabled   = true
-  frequency = 120000
+  frequency = 240000
   timeout   = 10000
   probes    = values(local.probes)
 

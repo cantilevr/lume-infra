@@ -5,7 +5,6 @@ provider "sentry" {
 locals {
   sentry_organization = "cantilevr"
   sentry_team         = "cantilevr"
-  one_day             = 86400
 }
 
 resource "sentry_project" "api" {
@@ -38,27 +37,21 @@ resource "sentry_project" "cellar" {
 }
 
 resource "sentry_key" "api" {
-  organization      = local.sentry_organization
-  project           = sentry_project.api.slug
-  name              = "lume-api"
-  rate_limit_window = local.one_day
-  rate_limit_count  = 100
+  organization = local.sentry_organization
+  project      = sentry_project.api.slug
+  name         = "lume-api"
 }
 
 resource "sentry_key" "console" {
-  organization      = local.sentry_organization
-  project           = sentry_project.console.slug
-  name              = "lume-console"
-  rate_limit_window = local.one_day
-  rate_limit_count  = 40
+  organization = local.sentry_organization
+  project      = sentry_project.console.slug
+  name         = "lume-console"
 }
 
 resource "sentry_key" "cellar" {
-  organization      = local.sentry_organization
-  project           = sentry_project.cellar.slug
-  name              = "lume-cellar"
-  rate_limit_window = local.one_day
-  rate_limit_count  = 20
+  organization = local.sentry_organization
+  project      = sentry_project.cellar.slug
+  name         = "lume-cellar"
 }
 
 output "console_sentry_dsn" {
