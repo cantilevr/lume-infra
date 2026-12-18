@@ -254,7 +254,7 @@ the variables already named that way, such as `LUME_ADMIN_APIKEYHASH`.
 
 | From | Settings |
 |---|---|
-| `values.yaml` | `lume.email.sender`, `lume.email.from`, `lume.web.sign-in-url`, `lume.web.allowed-origin`, `lume.web.cookie-domain`, `lume.files.bucket`, `lume.files.endpoint`, `lume.files.public-base-url`, `sentry.environment`, `management.opentelemetry.tracing.export.otlp.endpoint`, `spring.datasource.url` |
+| `values.yaml` | `lume.email.sender`, `lume.email.from`, `lume.web.sign-in-url`, `lume.web.allowed-origin`, `lume.web.cookie-domain`, `lume.oauth.issuer`, `lume.oauth.connect-url`, `lume.files.bucket`, `lume.files.endpoint`, `lume.files.public-base-url`, `sentry.environment`, `management.opentelemetry.tracing.export.otlp.endpoint`, `spring.datasource.url` |
 | Terraform's Secret | `spring.datasource.username`, `spring.datasource.password`, `spring.flyway.user`, `spring.flyway.password`, `lume.files.access-key-id`, `lume.files.secret-access-key`, `sentry.dsn` |
 | `secrets.sops.yaml` | `lume.email.resend-api-key`, `lume.admin.api-key-hash` |
 
