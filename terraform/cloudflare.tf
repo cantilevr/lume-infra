@@ -29,7 +29,7 @@ resource "cloudflare_zone_setting" "min_tls_version" {
   value      = "1.2"
 }
 
-# Off, with Bot Fight Mode and AI bot blocking below: they challenge hosted agents, which run no browser.
+# Off, with the bot and AI blocking below: they challenge hosted agents, which run no browser.
 resource "cloudflare_zone_setting" "browser_check" {
   zone_id    = local.zone_id
   setting_id = "browser_check"
@@ -37,12 +37,22 @@ resource "cloudflare_zone_setting" "browser_check" {
 }
 
 resource "cloudflare_bot_management" "lume" {
-  zone_id            = local.zone_id
-  fight_mode         = false
-  ai_bots_protection = "disabled"
+  zone_id                 = local.zone_id
+  fight_mode              = false
+  ai_bots_protection      = "disabled"
+  ai_user                 = "disabled"
+  content_bots_protection = "disabled"
+
+  ai_agents = {
+    anthropic_agent = "disabled"
+    google_agent    = "disabled"
+    instinct        = "disabled"
+    muse            = "disabled"
+    openai_agent    = "disabled"
+  }
 }
 
-# The Free plan allows one rule, matching the path only, so it covers the whole zone (docs/README.md, The zone).
+# The Free plan allows one rule, which cannot match a host, so it covers the whole zone (docs/README.md, The zone).
 resource "cloudflare_ruleset" "rate_limits" {
   zone_id = local.zone_id
   name    = "lume-rate-limits"

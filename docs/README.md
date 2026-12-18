@@ -331,13 +331,13 @@ A new address is a new rule.
 
 The zone's one rate limiting rule, `lume-flood`, in the ruleset `lume-rate-limits` in the
 `http_ratelimit` phase, stops a flood from one address before it reaches the cluster, never ordinary
-use: an address that makes more than 300 requests in 10 seconds gets a 429 for 10 seconds, with no
-`Retry-After`. It is Cloudflare's half of the rate limits in `lume-backlog`'s Target architecture
-(doc-43); `lume-api` limits each caller itself. Hosted agents call `/mcp` and `/oauth/token` from a few
+use: an address that makes more than 300 requests in 10 seconds gets a 429 for 10 seconds. It is
+Cloudflare's half of the rate limits in `lume-backlog`'s Target architecture (doc-43); `lume-api`
+limits each caller itself. Hosted agents call `/mcp` and `/oauth/token` from a few
 shared addresses, so 300 in 10 seconds is well over what `lume-api` lets any one caller make (100 in 10
 seconds for a person).
 
-The Free plan allows one rule, matching only the path, so it matches every path in the zone: every
+The Free plan allows one rule, which can't match a host, so it matches every path in the zone: every
 proxied host, `api` and `cellar` through the tunnel, `console` and the site (`lumeserve.com` and
 `www`) on Pages, and `files` on R2. Ordinary use there never comes near it: a Cellar page and its photos
 from `files`, or Console's and the site's static files, come to tens of requests a load; a buyer's whole
@@ -345,9 +345,11 @@ office behind one address would have to load a page every few seconds together t
 counts each address in each of its data centres (`cf.colo.id`, which every rate limiting rule counts by).
 
 Cloudflare's bot protections would challenge hosted agents, which run no browser, so they are off:
-Browser Integrity Check (`cloudflare_zone_setting` `browser_check`), and Bot Fight Mode and AI bot
-blocking (`cloudflare_bot_management`, `fight_mode` false and `ai_bots_protection` `disabled`). The
-flood rule and `lume-api`'s own limits stand in for them.
+Browser Integrity Check (`cloudflare_zone_setting` `browser_check`), and, in
+`cloudflare_bot_management`, Bot Fight Mode (`fight_mode` false), the blocking of AI crawlers
+(`ai_bots_protection`), of AI assistants and agents (`ai_user`), of each personal AI agent (`ai_agents`:
+Anthropic's, OpenAI's, Google's and the rest) and of content bots (`content_bots_protection`), all
+`disabled`. The flood rule and `lume-api`'s own limits stand in for them.
 
 ## The tunnel
 
