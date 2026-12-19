@@ -261,10 +261,20 @@ the variables already named that way, such as `LUME_ADMIN_APIKEYHASH`.
 | `secrets.sops.yaml` | `lume.email.resend-api-key`, `lume.admin.api-key-hash` |
 
 The chart's probes are the API's `/actuator/health/liveness` and `/actuator/health/readiness`, on the
-management port, 8081, which its Service doesn't expose; the Service exposes only port 8080, which the tunnel reaches. The pod asks for 250m of CPU
-and 768Mi, with 768Mi as its memory limit and the JVM's heap at 75% of it; one replica, replaced
-without dropping to none. A new setting goes into this table, and its value into `environments/production/`, in
-a `lume-infra` task the app's task depends on.
+management port, 8081, which its Service doesn't expose; the Service exposes only port 8080, which the tunnel reaches.
+
+The API trusts `CF-Connecting-IP` for the client's address (`lume-api`'s `limits.md`), so the chart's
+`NetworkPolicy`, `lume-api`, lets only what can't forge it reach the API: port 8080 from the
+`cloudflared` namespace, whose requests carry Cloudflare's header, and from lume-cellar's pods, which
+call without it; port 8081 only from the `monitoring` namespace, for Alloy's scrape. Anything else in
+the cluster reaches neither port. The kubelet's probes need no rule: k3s enforces network policies with
+kube-router, which always allows traffic from the pod's own node. The policy limits only what comes in;
+the API's own calls, to the database, R2, Resend, Sentry and Alloy, are unaffected. A new caller of the
+API is a new rule there.
+
+The pod asks for 250m of CPU and 768Mi, with 768Mi as its memory limit and the JVM's heap at 75% of
+it; one replica, replaced without dropping to none. A new setting goes into this table, and its value
+into `environments/production/`, in a `lume-infra` task the app's task depends on.
 
 ## lume-cellar's configuration
 
