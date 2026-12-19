@@ -52,7 +52,7 @@ resource "cloudflare_bot_management" "lume" {
   }
 }
 
-# The Free plan allows one rule, which cannot match a host, so it covers the whole zone (docs/README.md, The zone).
+# The Free plan allows one rule, which can't match a host, so it covers the whole zone (docs/README.md, The zone).
 resource "cloudflare_ruleset" "rate_limits" {
   zone_id = local.zone_id
   name    = "lume-rate-limits"

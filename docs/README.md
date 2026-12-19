@@ -333,9 +333,9 @@ The zone's one rate limiting rule, `lume-flood`, in the ruleset `lume-rate-limit
 `http_ratelimit` phase, stops a flood from one address before it reaches the cluster, never ordinary
 use: an address that makes more than 300 requests in 10 seconds gets a 429 for 10 seconds. It is
 Cloudflare's half of the rate limits in `lume-backlog`'s Target architecture (doc-43); `lume-api`
-limits each caller itself. Hosted agents call `/mcp` and `/oauth/token` from a few
-shared addresses, so 300 in 10 seconds is well over what `lume-api` lets any one caller make (100 in 10
-seconds for a person).
+limits each caller itself. Hosted agents call `/mcp` and `/oauth/token` from a few shared addresses,
+so 300 in 10 seconds is well over what `lume-api` lets any one caller make (100 in 10 seconds for a
+person).
 
 The Free plan allows one rule, which can't match a host, so it matches every path in the zone: every
 proxied host, `api` and `cellar` through the tunnel, `console` and the site (`lumeserve.com` and
