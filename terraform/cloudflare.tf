@@ -29,6 +29,50 @@ resource "cloudflare_zone_setting" "min_tls_version" {
   value      = "1.2"
 }
 
+# Off, with the bot and AI blocking below: they challenge hosted agents, which run no browser.
+resource "cloudflare_zone_setting" "browser_check" {
+  zone_id    = local.zone_id
+  setting_id = "browser_check"
+  value      = "off"
+}
+
+resource "cloudflare_bot_management" "lume" {
+  zone_id                 = local.zone_id
+  fight_mode              = false
+  ai_bots_protection      = "disabled"
+  ai_user                 = "disabled"
+  content_bots_protection = "disabled"
+
+  ai_agents = {
+    anthropic_agent = "disabled"
+    google_agent    = "disabled"
+    instinct        = "disabled"
+    muse            = "disabled"
+    openai_agent    = "disabled"
+  }
+}
+
+# The Free plan allows one rule, which can't match a host, so it covers the whole zone (docs/README.md, The zone).
+resource "cloudflare_ruleset" "rate_limits" {
+  zone_id = local.zone_id
+  name    = "lume-rate-limits"
+  kind    = "zone"
+  phase   = "http_ratelimit"
+
+  rules = [{
+    ref         = "lume_flood"
+    description = "lume-flood"
+    expression  = "http.request.uri.path wildcard \"/*\""
+    action      = "block"
+    ratelimit = {
+      characteristics     = ["cf.colo.id", "ip.src"]
+      period              = 10
+      requests_per_period = 300
+      mitigation_timeout  = 10
+    }
+  }]
+}
+
 resource "cloudflare_dns_record" "resend_send" {
   zone_id = local.zone_id
   name    = "send.lumeserve.com"

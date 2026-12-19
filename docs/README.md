@@ -13,7 +13,7 @@ System overview (doc-5); how a version moves from a task to production is in its
 
 | Path | Holds |
 |---|---|
-| `terraform/` | One root module: the Hetzner Cloud (server, firewall, k3s's certificates), Cloudflare (DNS, redirect and cache rules, Email Routing, Pages, R2), Grafana Cloud and Sentry resources, and the Kubernetes Secrets Terraform writes. One file per provider's resources |
+| `terraform/` | One root module: the Hetzner Cloud (server, firewall, k3s's certificates), Cloudflare (DNS, redirect, cache and rate limiting rules, bot settings, Email Routing, Pages, R2), Grafana Cloud and Sentry resources, and the Kubernetes Secrets Terraform writes. One file per provider's resources |
 | `terraform/admin.auto.tfvars` | The public SSH key allowed into the Hetzner server; public, so committed |
 | `terraform/resend.auto.tfvars` | Resend's DNS record values, copied from Resend's domain page; public, so committed |
 | `bootstrap/` | What is run once, by hand, before Argo CD can take over: `apply.sh` installs Argo CD with ksops from the same chart and values as its application, makes the age key's Secret from your copy of the key, applies the repository credential and the root application; `make-repo-secret.sh` writes the repository credential, encrypted; `make-api-secrets.sh` writes `lume-api`'s hand-made secrets, encrypted. The age key itself is never committed |
@@ -92,6 +92,8 @@ Then, in order, as the tasks that need them come up:
 7. Before Email Routing is first applied, add Email Routing Rules (zone) and Email Routing Addresses
    (account), edit, to `CLOUDFLARE_API_TOKEN`. Once it is applied, click the link Cloudflare emails to
    `ALERT_EMAIL`: nothing is forwarded until the destination is verified.
+8. Before the flood rule and the bot settings are first applied (see Floods and bots), add Zone WAF and
+   Bot Management (zone), edit, to `CLOUDFLARE_API_TOKEN`.
 
 ## Terraform's state
 
@@ -137,7 +139,7 @@ The GitHub Actions secrets CI uses:
 |---|---|
 | `HCLOUD_TOKEN` | A read and write API token of the Hetzner Cloud project `lume` |
 | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | The state bucket |
-| `CLOUDFLARE_API_TOKEN` | For `lumeserve.com`: Zone Settings, DNS, SSL and Certificates (which revoked the origin certificate), Single Redirect (the site's `www` redirect), Cache Rules (lume-cellar's resized photos) and Email Routing Rules, all edit; for the account: Cloudflare Pages, Workers R2 Storage and Account API Tokens (the files bucket's keys), Cloudflare Tunnel and Email Routing Addresses, edit |
+| `CLOUDFLARE_API_TOKEN` | For `lumeserve.com`: Zone Settings, DNS, SSL and Certificates (which revoked the origin certificate), Single Redirect (the site's `www` redirect), Cache Rules (lume-cellar's resized photos), Zone WAF (the rate limiting rule), Bot Management (the bot protections, off) and Email Routing Rules, all edit; for the account: Cloudflare Pages, Workers R2 Storage and Account API Tokens (the files bucket's keys), Cloudflare Tunnel and Email Routing Addresses, edit |
 | `GRAFANA_CLOUD_TOKEN` | A Grafana Cloud access policy token that can read the stack, create access policies and their tokens (Alloy's, synthetic monitoring's), and create the stack's service account `lume-terraform`, which manages the alerts (see Alerts) |
 | `SENTRY_AUTH_TOKEN` | A Sentry user auth token with `project:admin`, `org:read` and `alerts:write`, for the projects, their keys, and the alerts; an organisation token can't take `project:admin` |
 | `PACKAGES_READ_TOKEN` | The `read:packages` token, handed to Console's and the site's Pages builds through the Terraform variable `packages_read_token` |
@@ -306,6 +308,7 @@ records.
 | SSL | Full (strict): Cloudflare reaches an origin over TLS and checks its certificate. It applies to `lumeserve.com` and `console` (Pages) and `files` (R2); `api` and `cellar` come through the tunnel (see The tunnel) |
 | Always Use HTTPS | On |
 | Minimum TLS version | 1.2 |
+| Browser Integrity Check | Off (see Floods and bots) |
 
 Resend's records, for sending as `no-reply@lumeserve.com`: CNAMEs on `send` and `rsend`, and a DKIM
 TXT on `resend._domainkey`, their values in `resend.auto.tfvars`; and a DMARC TXT on `_dmarc`,
@@ -323,6 +326,30 @@ the legal texts, to `ALERT_EMAIL`, the one destination address, which Cloudflare
 is verified (One-time steps). Changing `ALERT_EMAIL` replaces the destination with a new one, which
 nothing reaches until its link is clicked too. There is no catch-all: mail to any other address bounces.
 A new address is a new rule.
+
+### Floods and bots
+
+The zone's one rate limiting rule, `lume-flood`, in the ruleset `lume-rate-limits` in the
+`http_ratelimit` phase, stops a flood from one address before it reaches the cluster, never ordinary
+use: an address that makes more than 300 requests in 10 seconds gets a 429 for 10 seconds. It is
+Cloudflare's half of the rate limits in `lume-backlog`'s Target architecture (doc-43); `lume-api`
+limits each caller itself. Hosted agents call `/mcp` and `/oauth/token` from a few shared addresses,
+so 300 in 10 seconds is well over what `lume-api` lets any one caller make (100 in 10 seconds for a
+person).
+
+The Free plan allows one rule, which can't match a host, so it matches every path in the zone: every
+proxied host, `api` and `cellar` through the tunnel, `console` and the site (`lumeserve.com` and
+`www`) on Pages, and `files` on R2. Ordinary use there never comes near it: a Cellar page and its photos
+from `files`, or Console's and the site's static files, come to tens of requests a load; a buyer's whole
+office behind one address would have to load a page every few seconds together to reach it. Cloudflare
+counts each address in each of its data centres (`cf.colo.id`, which every rate limiting rule counts by).
+
+Cloudflare's bot protections would challenge hosted agents, which run no browser, so they are off:
+Browser Integrity Check (`cloudflare_zone_setting` `browser_check`), and, in
+`cloudflare_bot_management`, Bot Fight Mode (`fight_mode` false), the blocking of AI crawlers
+(`ai_bots_protection`), of AI assistants and agents (`ai_user`), of each personal AI agent (`ai_agents`:
+Anthropic's, OpenAI's, Google's and the rest) and of content bots (`content_bots_protection`), all
+`disabled`. The flood rule and `lume-api`'s own limits stand in for them.
 
 ## The tunnel
 
