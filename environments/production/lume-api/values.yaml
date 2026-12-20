@@ -1,5 +1,5 @@
 image:
-  tag: 4.17.2
+  tag: 4.18.0
 
 config:
   spring.datasource.url: jdbc:postgresql://lume-db-rw:5432/lume?sslmode=require
