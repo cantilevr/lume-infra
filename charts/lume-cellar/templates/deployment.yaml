@@ -47,18 +47,18 @@ spec:
                 name: lume-cellar-terraform
           startupProbe:
             httpGet:
-              path: /_health
+              path: /health
               port: http
             periodSeconds: 2
             failureThreshold: 30
           livenessProbe:
             httpGet:
-              path: /_health
+              path: /health
               port: http
             periodSeconds: 10
           readinessProbe:
             httpGet:
-              path: /_health
+              path: /health
               port: http
             periodSeconds: 5
           resources:
