@@ -7,5 +7,9 @@ docs, under `docs/`.
 
 ## Setup
 
-After cloning, run `git config core.hooksPath .githooks` once, so commitlint checks every commit
-message. The `commit-msg` hook runs it through `npx`, so it needs Node.
+After cloning, run `git config core.hooksPath .githooks` once, so every commit is checked:
+
+- `pre-commit` checks Terraform's format, the charts and the secrets (see
+  [Conventions](docs/conventions.md)). It needs `terraform`, `helm`, `yq` and the network, since it
+  fetches the upstream charts.
+- `commit-msg` runs commitlint on the message through `npx`, so it needs Node.
