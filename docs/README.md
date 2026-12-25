@@ -101,7 +101,7 @@ In the R2 bucket `lume-terraform-state`, in R2's EU jurisdiction (its S3 address
 (`use_lockfile`). The state holds the secrets Terraform generates, so the bucket is private and its
 keys are only in CI and on your machine.
 
-Only the apply takes the lock. A pull request's plan runs with `-lock=false`: it only reads the state,
+In CI, only the apply takes the lock. A pull request's plan runs with `-lock=false`: it only reads the state,
 and a push cancels it, which could leave the state locked for every plan and apply after it. A plan that
 runs during an apply can show an out-of-date result; the apply makes its own plan.
 
