@@ -101,7 +101,8 @@ Then, in order, as the tasks that need them come up:
      `CLOUDFLARE_API_TOKEN`.
    - Set the GitHub Actions secret `ARGOCD_EMAIL`.
 
-   Once it is applied, sign in as `admin` with the password Argo CD made at its first start:
+   Once it is applied, sign in as `admin` with the password Argo CD made at its first start, read with
+   `KUBECONFIG` pointing at the cluster (see Hetzner Cloud):
    `kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d`.
    Change it in the UI (User Info, Update Password), keep the new one in your password manager, and
    delete that Secret.
@@ -413,8 +414,10 @@ Terraform holds the Access application and its policy, both `lume-argocd`, and t
 hostname never resolves without Access in front of it.
 
 From the UI you may refresh and sync, such as when a sync has used up its retries. Every application
-still syncs from `main` and heals itself, so a change made there is undone. The `argocd` CLI doesn't
-reach it from outside the cluster, since Access stands in front.
+still syncs from `main` and heals itself, so an edit made there is undone. A deletion isn't: deleting an
+application there deletes what it runs too, and `lume-db` would come back empty, to be restored from its
+backups (see Backups). The `argocd` CLI doesn't reach it from outside the cluster, since Access stands in
+front.
 
 ## Files
 
