@@ -9,6 +9,12 @@
       "groupName": "all non-major dependencies",
       "groupSlug": "all-minor-patch",
       "schedule": ["* 0-5 * * 1"]
+    },
+    {
+      "description": "CI's Helm follows the deployed Argo CD's (docs/conventions.md)",
+      "matchManagers": ["github-actions"],
+      "matchDepNames": ["helm"],
+      "enabled": false
     }
   ],
   "customManagers": [

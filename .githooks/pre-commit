@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# What is being committed, not the working tree: a file fixed but not staged again must still be refused.
+tree=$(mktemp -d)
+trap 'rm -rf "$tree"' EXIT
+git checkout-index --all --prefix="$tree/"
+cd "$tree"
+# The scripts find their files through git, so the copy is a repo of its own.
+unset $(git rev-parse --local-env-vars)
+git init -q
+
+terraform fmt -check -recursive terraform > fmt.log 2>&1 &
+fmt=$!
+scripts/check-charts.sh > /dev/null 2> charts.log &
+charts=$!
+scripts/check-sops.sh > /dev/null 2> sops.log &
+sops=$!
+
+failed=0
+wait "$fmt" || { echo "terraform fmt -check failed:"; cat fmt.log; failed=1; } >&2
+wait "$charts" || { cat charts.log; failed=1; } >&2
+wait "$sops" || { echo "SOPS check failed:"; cat sops.log; failed=1; } >&2
+exit "$failed"
