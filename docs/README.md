@@ -71,7 +71,9 @@ that version's release. Argo CD's notifications controller writes it, as `lume-b
   has none, and a chart that doesn't render never starts one: neither shows in GitHub, which goes on
   showing the version that runs. Argo CD says why.
 - A sync that applies the Deployment again with the same version, such as for a configuration change,
-  updates that version's deployment. So does going back to an earlier version.
+  updates that version's deployment.
+- Going back to an earlier version updates that version's old deployment, so the newer version's stays the
+  latest one in GitHub, though it no longer runs.
 - An application is included by the annotation `notifications.argoproj.io/subscribe.on-deploy.github` in
   `apps/`; its name must be its repo's.
 

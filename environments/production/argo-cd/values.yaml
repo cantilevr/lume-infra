@@ -31,17 +31,15 @@ notifications:
           requiredContexts: []
   triggers:
     # Only a sync that applied an image is a deploy. A sync's images are often recorded only once it has
-    # succeeded, so in progress also covers the rollout after it. Health can be read just before the
-    # rollout starts, so the time it last changed lets the real outcome be sent after a stale one.
+    # succeeded, so in progress also covers the rollout after it; once per sync, so a pod restarting later
+    # isn't a deploy. The outcomes have no oncePer: with one, a send that fails is never tried again.
     trigger.on-deploy: |
       - when: any(app.status.operationState?.syncResult?.resources ?? [], len(.images ?? []) > 0) and (app.status.operationState.phase == 'Running' or app.status.operationState.phase == 'Succeeded' and app.status.health.status == 'Progressing')
         oncePer: app.status.operationState.startedAt
         send: [deployment]
       - when: any(app.status.operationState?.syncResult?.resources ?? [], len(.images ?? []) > 0) and app.status.operationState.phase == 'Succeeded' and app.status.health.status == 'Healthy'
-        oncePer: app.status.operationState.startedAt + '/' + (app.status.health.lastTransitionTime ?? '')
         send: [deployment]
       - when: any(app.status.operationState?.syncResult?.resources ?? [], len(.images ?? []) > 0) and (app.status.operationState.phase in ['Failed', 'Error'] or app.status.operationState.phase == 'Succeeded' and app.status.health.status == 'Degraded')
-        oncePer: app.status.operationState.startedAt + '/' + (app.status.health.lastTransitionTime ?? '')
         send: [deployment]
 
 configs:
