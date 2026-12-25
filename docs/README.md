@@ -333,7 +333,7 @@ environment variables under the names it gives, from `values.yaml`'s `env` and f
 lume-cellar has no hand-made secret, so its application's only other source is the repo itself, for
 `$values`; its image is pulled with `ghcr-pull`, the same pull secret as the API's. One replica,
 replaced without dropping to none, in `lume`. Its startup, liveness and readiness probes read
-`/_health` on port 3000, so a pod whose health check keeps failing is restarted; its Service,
+`/health` on port 3000, so a pod whose health check keeps failing is restarted; its Service,
 `lume-cellar`, exposes port 3000. It has no service account token, since it never calls Kubernetes.
 It runs as uid and gid 1000, the image's owner, with a read-only root filesystem, except Next.js's
 image cache, `/app/.next/cache`, an `emptyDir` that a restart empties. It asks for 50m of CPU and
@@ -537,7 +537,7 @@ which publishes its results through the access policy `lume-synthetic-monitoring
 
 - **The uptime checks**, one per app in `uptime_checks`: `lume-api-health`,
   `GET https://api.lumeserve.com/health`, and `lume-cellar-health`,
-  `GET https://cellar.lumeserve.com/_health`, each every 4 minutes from Frankfurt (probe 22) and London
+  `GET https://cellar.lumeserve.com/health`, each every 4 minutes from Frankfurt (probe 22) and London
   (21), failing on anything but a 2xx over TLS. Grafana's checks page shows 22,320 runs a month each,
   44,640 together, of the free tier's 100,000; but its quota counted the API's check alone, every 2
   minutes, as 86,400 when it refused lume-cellar's, twice what that page showed for it. By the quota's

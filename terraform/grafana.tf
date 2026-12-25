@@ -90,7 +90,7 @@ locals {
     }
     "lume-cellar" = {
       job    = "lume-cellar-health"
-      target = "https://cellar.lumeserve.com/_health"
+      target = "https://cellar.lumeserve.com/health"
     }
   }
   urgent_rules = merge({
