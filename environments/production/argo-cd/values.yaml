@@ -1,3 +1,6 @@
+global:
+  domain: argocd.lumeserve.com
+
 dex:
   enabled: false
 

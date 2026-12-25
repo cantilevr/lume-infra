@@ -162,6 +162,10 @@ resource "cloudflare_zero_trust_tunnel_cloudflared_config" "lume" {
         service  = "http://lume-cellar.lume.svc.cluster.local:3000"
       },
       {
+        hostname = "argocd.lumeserve.com"
+        service  = "http://argocd-server.argocd.svc.cluster.local:80"
+      },
+      {
         service = "http_status:404"
       },
     ]
@@ -189,6 +193,49 @@ resource "cloudflare_dns_record" "cellar" {
   content = "${cloudflare_zero_trust_tunnel_cloudflared.lume.id}.cfargotunnel.com"
   proxied = true
   ttl     = 1
+}
+
+resource "cloudflare_zero_trust_access_identity_provider" "email_code" {
+  account_id = local.account_id
+  name       = "lume-email-code"
+  type       = "onetimepin"
+  config     = {}
+}
+
+resource "cloudflare_zero_trust_access_policy" "argocd" {
+  account_id = local.account_id
+  name       = "lume-argocd"
+  decision   = "allow"
+
+  include = [{
+    email = { email = var.argocd_email }
+  }]
+}
+
+resource "cloudflare_zero_trust_access_application" "argocd" {
+  account_id       = local.account_id
+  name             = "lume-argocd"
+  type             = "self_hosted"
+  domain           = "argocd.lumeserve.com"
+  allowed_idps     = [cloudflare_zero_trust_access_identity_provider.email_code.id]
+  session_duration = "24h"
+
+  policies = [{
+    id         = cloudflare_zero_trust_access_policy.argocd.id
+    precedence = 1
+  }]
+}
+
+resource "cloudflare_dns_record" "argocd" {
+  zone_id = local.zone_id
+  name    = "argocd.lumeserve.com"
+  type    = "CNAME"
+  content = "${cloudflare_zero_trust_tunnel_cloudflared.lume.id}.cfargotunnel.com"
+  proxied = true
+  ttl     = 1
+
+  # The hostname never resolves without Access in front of it.
+  depends_on = [cloudflare_zero_trust_access_application.argocd]
 }
 
 resource "cloudflare_r2_bucket" "files" {
