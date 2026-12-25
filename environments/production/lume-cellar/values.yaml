@@ -1,5 +1,5 @@
 image:
-  tag: 0.1.38
+  tag: 0.1.41
 
 env:
   LUME_API_URL: http://lume-api.lume.svc.cluster.local:8080
