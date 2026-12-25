@@ -3,6 +3,8 @@ kind: Application
 metadata:
   name: lume-cellar
   namespace: argocd
+  annotations:
+    notifications.argoproj.io/subscribe.on-deploy.github: ""
 spec:
   project: default
   sources:
