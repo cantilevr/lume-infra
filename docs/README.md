@@ -13,7 +13,7 @@ System overview (doc-5); how a version moves from a task to production is in its
 
 | Path | Holds |
 |---|---|
-| `terraform/` | One root module: the Hetzner Cloud (server, firewall, k3s's certificates), Cloudflare (DNS, redirect, cache and rate limiting rules, bot settings, Email Routing, Pages, R2), Grafana Cloud and Sentry resources, and the Kubernetes Secrets Terraform writes. One file per provider's resources |
+| `terraform/` | One root module: the Hetzner Cloud (server, firewall, k3s's certificates), Cloudflare (DNS, redirect, cache and rate limiting rules, bot settings, Email Routing, the tunnel, Access, Pages, R2), Grafana Cloud and Sentry resources, and the Kubernetes Secrets Terraform writes. One file per provider's resources |
 | `terraform/admin.auto.tfvars` | The public SSH key allowed into the Hetzner server; public, so committed |
 | `terraform/resend.auto.tfvars` | Resend's DNS record values, copied from Resend's domain page; public, so committed |
 | `bootstrap/` | What is run once, by hand, before Argo CD can take over: `apply.sh` installs Argo CD with ksops from the same chart and values as its application, makes the age key's Secret from your copy of the key, applies the repository credential and the root application; `make-repo-secret.sh` writes the repository credential, encrypted; `make-api-secrets.sh` writes `lume-api`'s hand-made secrets, encrypted. The age key itself is never committed |
@@ -29,7 +29,7 @@ values in `environments/production/`:
 
 | Piece | Does |
 |---|---|
-| Argo CD, with ksops | Syncs the cluster from this repo, decrypting SOPS files |
+| Argo CD, with ksops | Syncs the cluster from this repo, decrypting SOPS files; its UI is at `argocd.lumeserve.com` (see Argo CD's UI) |
 | CloudNativePG | The operator that runs Postgres (see The database), in `cnpg-system` |
 | The Barman Cloud plugin | CloudNativePG's plugin that backs the database up to R2 (see The database), in `cnpg-system`, next to the operator |
 | cert-manager | Issues the certificates the plugin and the operator talk over, with the plugin chart's own self-signed issuer, in `cert-manager` |
@@ -94,6 +94,17 @@ Then, in order, as the tasks that need them come up:
    `ALERT_EMAIL`: nothing is forwarded until the destination is verified.
 8. Before the flood rule and the bot settings are first applied (see Floods and bots), add Zone WAF and
    Bot Management (zone), edit, to `CLOUDFLARE_API_TOKEN`.
+9. Before Cloudflare Access is first applied (see Argo CD's UI):
+   - Create the Zero Trust organisation in Cloudflare's dashboard (Zero Trust): a team name and the Free
+     plan, which asks for payment details but charges nothing.
+   - Add Access: Apps and Policies and Access: Identity Providers (account), edit, to
+     `CLOUDFLARE_API_TOKEN`.
+   - Set the GitHub Actions secret `ARGOCD_EMAIL`.
+
+   Once it is applied, sign in as `admin` with the password Argo CD made at its first start:
+   `kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d`.
+   Change it in the UI (User Info, Update Password), keep the new one in your password manager, and
+   delete that Secret.
 
 ## Terraform's state
 
@@ -139,12 +150,13 @@ The GitHub Actions secrets CI uses:
 |---|---|
 | `HCLOUD_TOKEN` | A read and write API token of the Hetzner Cloud project `lume` |
 | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | The state bucket |
-| `CLOUDFLARE_API_TOKEN` | For `lumeserve.com`: Zone Settings, DNS, SSL and Certificates (which revoked the origin certificate), Single Redirect (the site's `www` redirect), Cache Rules (lume-cellar's resized photos), Zone WAF (the rate limiting rule), Bot Management (the bot protections, off) and Email Routing Rules, all edit; for the account: Cloudflare Pages, Workers R2 Storage and Account API Tokens (the files bucket's keys), Cloudflare Tunnel and Email Routing Addresses, edit |
+| `CLOUDFLARE_API_TOKEN` | For `lumeserve.com`: Zone Settings, DNS, SSL and Certificates (which revoked the origin certificate), Single Redirect (the site's `www` redirect), Cache Rules (lume-cellar's resized photos), Zone WAF (the rate limiting rule), Bot Management (the bot protections, off) and Email Routing Rules, all edit; for the account: Cloudflare Pages, Workers R2 Storage and Account API Tokens (the files bucket's keys), Cloudflare Tunnel, Email Routing Addresses, and Access: Apps and Policies and Access: Identity Providers (Argo CD's UI), edit |
 | `GRAFANA_CLOUD_TOKEN` | A Grafana Cloud access policy token that can read the stack, create access policies and their tokens (Alloy's, synthetic monitoring's), and create the stack's service account `lume-terraform`, which manages the alerts (see Alerts) |
 | `SENTRY_AUTH_TOKEN` | A Sentry user auth token with `project:admin`, `org:read` and `alerts:write`, for the projects, their keys, and the alerts; an organisation token can't take `project:admin` |
 | `PACKAGES_READ_TOKEN` | The `read:packages` token, handed to Console's and the site's Pages builds through the Terraform variable `packages_read_token` |
 | `LUME_BOT_CLIENT_ID`, `LUME_BOT_PRIVATE_KEY` | `lume-bot`, for the pull request comments |
 | `ALERT_EMAIL` | The address alerts that aren't urgent are emailed to, and `privacidade@lumeserve.com` is forwarded to |
+| `ARGOCD_EMAIL` | The only address Cloudflare Access lets into Argo CD's UI, handed to Terraform as `argocd_email`, which is sensitive |
 
 Terraform signs its own client certificate for the cluster (see Hetzner Cloud), so CI holds no kubeconfig. The address
 alerts that aren't urgent are emailed to is the GitHub Actions secret `ALERT_EMAIL`, which you set;
@@ -171,8 +183,8 @@ short-lived token from them. It authors:
 
 lume runs on one Hetzner Cloud server running k3s, in the project `lume`, which you made by hand
 (One-time steps). There is no load balancer and no Ingress: the Cloudflare tunnel routes
-`api.lumeserve.com` straight to `lume-api`'s Service, and `cellar.lumeserve.com` to `lume-cellar`'s
-(see The tunnel). DigitalOcean, where lume ran before, is gone.
+`api.lumeserve.com` straight to `lume-api`'s Service, `cellar.lumeserve.com` to `lume-cellar`'s, and
+`argocd.lumeserve.com` to Argo CD's (see The tunnel). DigitalOcean, where lume ran before, is gone.
 
 | Piece | Is |
 |---|---|
@@ -317,7 +329,7 @@ records.
 
 | Setting | Value |
 |---|---|
-| SSL | Full (strict): Cloudflare reaches an origin over TLS and checks its certificate. It applies to `lumeserve.com` and `console` (Pages) and `files` (R2); `api` and `cellar` come through the tunnel (see The tunnel) |
+| SSL | Full (strict): Cloudflare reaches an origin over TLS and checks its certificate. It applies to `lumeserve.com` and `console` (Pages) and `files` (R2); `api`, `cellar` and `argocd` come through the tunnel (see The tunnel) |
 | Always Use HTTPS | On |
 | Minimum TLS version | 1.2 |
 | Browser Integrity Check | Off (see Floods and bots) |
@@ -350,7 +362,7 @@ so 300 in 10 seconds is well over what `lume-api` lets any one caller make (100 
 person).
 
 The Free plan allows one rule, which can't match a host, so it matches every path in the zone: every
-proxied host, `api` and `cellar` through the tunnel, `console` and the site (`lumeserve.com` and
+proxied host, `api`, `cellar` and `argocd` through the tunnel, `console` and the site (`lumeserve.com` and
 `www`) on Pages, and `files` on R2. Ordinary use there never comes near it: a Cellar page and its photos
 from `files`, or Console's and the site's static files, come to tens of requests a load; a buyer's whole
 office behind one address would have to load a page every few seconds together to reach it. Cloudflare
@@ -365,13 +377,15 @@ Anthropic's, OpenAI's, Google's and the rest) and of content bots (`content_bots
 
 ## The tunnel
 
-`api.lumeserve.com` reaches `lume-api`, and `cellar.lumeserve.com` reaches `lume-cellar`, through a
+`api.lumeserve.com` reaches `lume-api`, `cellar.lumeserve.com` reaches `lume-cellar`, and
+`argocd.lumeserve.com` reaches Argo CD's UI, behind Cloudflare Access (see Argo CD's UI), through a
 Cloudflare Tunnel, `lume-tunnel`, so nothing in the cluster accepts a connection from the internet (the
 firewall lets in only the Kubernetes API). Terraform holds the tunnel and its configuration, which
 Cloudflare keeps (`config_src = "cloudflare"`): `api.lumeserve.com` goes to
 `http://lume-api.lume.svc.cluster.local:8080`, `cellar.lumeserve.com` to
-`http://lume-cellar.lume.svc.cluster.local:3000`, and any other hostname gets a 404. The `api` and
-`cellar` records are proxied CNAMEs to `<tunnel id>.cfargotunnel.com`. A new public hostname is a new
+`http://lume-cellar.lume.svc.cluster.local:3000`, `argocd.lumeserve.com` to
+`http://argocd-server.argocd.svc.cluster.local:80`, and any other hostname gets a 404. The `api`,
+`cellar` and `argocd` records are proxied CNAMEs to `<tunnel id>.cfargotunnel.com`. A new public hostname is a new
 rule there, before the 404, and a new record.
 
 cloudflared, two replicas from `charts/cloudflared` with the image's tag pinned in
@@ -381,8 +395,26 @@ once it holds a connection to Cloudflare (`/ready` on its metrics port, 2000), a
 loses it for 30 seconds; it asks for 20m of CPU and 64 Mi, with 128 Mi as its limit. Each replica holds
 its own connections, and either one's can carry requests, so the API and lume-cellar keep answering
 while one restarts. It has no service account token, since it never calls Kubernetes. Behind the
-tunnel, Cloudflare still terminates TLS for `api` and `cellar`; the zone's Full (strict) setting
+tunnel, Cloudflare still terminates TLS for `api`, `cellar` and `argocd`; the zone's Full (strict) setting
 doesn't apply to them, since no origin certificate is involved.
+
+## Argo CD's UI
+
+`argocd.lumeserve.com` shows every application, with the revision it synced, its health, and why a sync
+failed. There are two sign-ins:
+
+1. Cloudflare Access, at the edge, lets in only `ARGOCD_EMAIL`, with a code Cloudflare emails to it. A
+   sign-in lasts 24 hours. Nobody else reaches Argo CD; they get no code either, though the page always
+   says one was sent.
+2. Argo CD's own `admin` login. Dex is off, so there is no other.
+
+Terraform holds the Access application and its policy, both `lume-argocd`, and the login method,
+`lume-email-code`, the only one the application takes. The DNS record depends on the application, so the
+hostname never resolves without Access in front of it.
+
+From the UI you may refresh and sync, such as when a sync has used up its retries. Every application
+still syncs from `main` and heals itself, so a change made there is undone. The `argocd` CLI doesn't
+reach it from outside the cluster, since Access stands in front.
 
 ## Files
 

@@ -29,3 +29,9 @@ variable "alert_email" {
   type        = string
   sensitive   = true
 }
+
+variable "argocd_email" {
+  description = "The only address Cloudflare Access lets into Argo CD's UI, the GitHub Actions secret ARGOCD_EMAIL"
+  type        = string
+  sensitive   = true
+}
