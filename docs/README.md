@@ -99,7 +99,8 @@ Then, in order, as the tasks that need them come up:
 
 In the R2 bucket `lume-terraform-state`, in R2's EU jurisdiction (its S3 address has `.eu.`), through Terraform's S3 backend, with S3's lock file
 (`use_lockfile`). The state holds the secrets Terraform generates, so the bucket is private and its
-keys are only in CI and on your machine.
+keys are only in CI and on your machine, in `.env` (`.env.example` lists them). Terraform doesn't read
+that file: load it first, from the repo's root, with `set -a; . ./.env; set +a`.
 
 ## Secrets
 
