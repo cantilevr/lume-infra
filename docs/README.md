@@ -29,7 +29,7 @@ values in `environments/production/`:
 
 | Piece | Does |
 |---|---|
-| Argo CD, with ksops | Syncs the cluster from this repo, decrypting SOPS files; its UI is at `argocd.lumeserve.com` (see Argo CD's UI) |
+| Argo CD, with ksops | Syncs the cluster from this repo, decrypting SOPS files, and shows `lume-api`'s and `lume-cellar`'s deploys in GitHub (see Deploys in GitHub); its UI is at `argocd.lumeserve.com` (see Argo CD's UI) |
 | CloudNativePG | The operator that runs Postgres (see The database), in `cnpg-system` |
 | The Barman Cloud plugin | CloudNativePG's plugin that backs the database up to R2 (see The database), in `cnpg-system`, next to the operator |
 | cert-manager | Issues the certificates the plugin and the operator talk over, with the plugin chart's own self-signed issuer, in `cert-manager` |
@@ -53,6 +53,29 @@ flowchart LR
 - A version commit from another repo's CI changes only `environments/production/<app>/values.yaml`,
   as `lume-bot` (see The GitHub App).
 - Nobody runs `terraform apply` or `kubectl apply` by hand, except the one-time steps below.
+
+### Deploys in GitHub
+
+`lume-api` and `lume-cellar` each show, in their own GitHub repo, which version runs in production and how
+its deploy went: a GitHub deployment of the tag `v<version>`, in the environment `production`, linking to
+that version's release. Argo CD's notifications controller writes it, as `lume-bot`, with the key in
+`lume-infra-repo`; its trigger, `on-deploy`, and template are in `environments/production/argo-cd/values.yaml`.
+
+| State | When |
+|---|---|
+| In progress | The version is on `main` and Argo CD is syncing it, or has synced it and its pod isn't ready yet |
+| Success | It is synced and healthy |
+| Failure | The sync failed after its retries, or the new pod wasn't ready within 10 minutes (Kubernetes' default progress deadline) |
+
+- The version is the image's in the sync's own result. A sync that fails before it reaches the Deployment
+  has none, and a chart that doesn't render never starts one: neither shows in GitHub, which goes on
+  showing the version that runs. Argo CD says why.
+- A sync that applies the Deployment again with the same version, such as for a configuration change,
+  updates that version's deployment.
+- Going back to an earlier version updates that version's old deployment, so the newer version's stays the
+  latest one in GitHub, though it no longer runs.
+- An application is included by the annotation `notifications.argoproj.io/subscribe.on-deploy.github` in
+  `apps/`; its name must be its repo's.
 
 ## One-time steps, by hand
 
@@ -106,6 +129,9 @@ Then, in order, as the tasks that need them come up:
    `kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d`.
    Change it in the UI (User Info, Update Password), keep the new one in your password manager, and
    delete that Secret.
+10. Before Argo CD's notifications are first deployed (see Deploys in GitHub), give `lume-bot` the
+    Deployments permission, read and write, in its GitHub App settings, and accept it for the `cantilevr`
+    organisation.
 
 ## Terraform's state
 
@@ -142,7 +168,7 @@ them; `bootstrap/` creates `argocd`.
 | `cert-manager` | cert-manager, made by Argo CD | Its own |
 | `cloudflared` | cloudflared | `cloudflared-token` |
 | `monitoring` | Alloy, the Alloy Operator, kube-state-metrics and Node Exporter | `grafana-cloud` |
-| `argocd` | Argo CD, with ksops | `sops-age`; `lume-infra-repo`, the repository credential: `lume-bot`'s App id, installation id and key, so Argo CD can read this private repo, in `environments/production/argo-cd/secrets.sops.yaml` |
+| `argocd` | Argo CD, with ksops | `sops-age`; `lume-infra-repo`, the repository credential: `lume-bot`'s App id, installation id and key, so Argo CD can read this private repo and write deploys to GitHub, in `environments/production/argo-cd/secrets.sops.yaml` |
 
 ## Credentials
 
@@ -168,8 +194,9 @@ repo is public: Actions masks a secret in its logs, but prints a variable.
 ## The GitHub App
 
 `lume-bot`, a GitHub App of the `cantilevr` organisation, installed on every lume repo with contents,
-pull requests and workflows write: GitHub refuses a push that changes `.github/workflows/` without
-the last, and landing fast-forwards branches that hold workflows. No branch is protected while the organisation is on GitHub's free plan,
+pull requests, workflows and deployments write. GitHub refuses a push that changes `.github/workflows/`
+without workflows, and landing fast-forwards branches that hold them; deployments is for Argo CD (see
+Deploys in GitHub). No branch is protected while the organisation is on GitHub's free plan,
 where private repositories can't have protection: CI runs on every pull request and you merge only
 when it passes. `lume-bot` pushes its commits straight to their branch.
 Every repo's CI has its client ID and key as `LUME_BOT_CLIENT_ID` and `LUME_BOT_PRIVATE_KEY`, and makes a

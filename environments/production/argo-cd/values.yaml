@@ -4,8 +4,46 @@ global:
 dex:
   enabled: false
 
+# lume-api's and lume-cellar's deploys, as GitHub deployments (docs/README.md, Deploys in GitHub).
 notifications:
-  enabled: false
+  secret:
+    create: false
+    name: lume-infra-repo
+  notifiers:
+    service.github: |
+      appID: $githubAppID
+      installationID: $githubAppInstallationID
+      privateKey: $githubAppPrivateKey
+  templates:
+    template.deployment: |
+      github:
+        repoURLPath: https://github.com/cantilevr/{{ .app.metadata.name }}
+        revisionPath: '{{ range .app.status.operationState.syncResult.resources }}{{ range .images }}v{{ splitList ":" . | last }}{{ end }}{{ end }}'
+        deployment:
+          environment: production
+          state: |-
+            {{- $phase := .app.status.operationState.phase -}}
+            {{- $health := .app.status.health.status -}}
+            {{- if or (eq $phase "Failed" "Error") (and (eq $phase "Succeeded") (eq $health "Degraded")) -}} failure
+            {{- else if and (eq $phase "Succeeded") (eq $health "Healthy") -}} success
+            {{- else -}} in_progress
+            {{- end -}}
+          environmentURL: https://github.com/cantilevr/{{ .app.metadata.name }}/releases/tag/{{ range .app.status.operationState.syncResult.resources }}{{ range .images }}v{{ splitList ":" . | last }}{{ end }}{{ end }}
+          autoMerge: false
+          # Left out, GitHub refuses the deployment unless every check on the tag's commit passed.
+          requiredContexts: []
+  triggers:
+    # Only a sync that applied an image is a deploy. A sync's images are often recorded only once it has
+    # succeeded, so in progress also covers the rollout after it; once per sync, so a pod restarting later
+    # isn't a deploy. The outcomes have no oncePer: with one, a send that fails is never tried again.
+    trigger.on-deploy: |
+      - when: any(app.status.operationState?.syncResult?.resources ?? [], len(.images ?? []) > 0) and (app.status.operationState.phase == 'Running' or app.status.operationState.phase == 'Succeeded' and app.status.health.status == 'Progressing')
+        oncePer: app.status.operationState.startedAt
+        send: [deployment]
+      - when: any(app.status.operationState?.syncResult?.resources ?? [], len(.images ?? []) > 0) and app.status.operationState.phase == 'Succeeded' and app.status.health.status == 'Healthy'
+        send: [deployment]
+      - when: any(app.status.operationState?.syncResult?.resources ?? [], len(.images ?? []) > 0) and (app.status.operationState.phase in ['Failed', 'Error'] or app.status.operationState.phase == 'Succeeded' and app.status.health.status == 'Degraded')
+        send: [deployment]
 
 configs:
   cm:
