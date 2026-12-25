@@ -7,7 +7,7 @@ The tools, the rules CI enforces, and how a task here is checked. What every lum
 |---|---|
 | Terraform | The current 1.x release, with the providers' versions pinned in `.terraform.lock.hcl` |
 | Providers | Hetzner Cloud, Cloudflare, Grafana, Sentry, Kubernetes, random, tls |
-| Charts | Helm 3 |
+| Charts | Helm 4: CI pins the version the deployed Argo CD ships (`HELM_VERSION` in Argo CD's `hack/tool-versions.sh`), and an Argo CD upgrade that changes it moves the pin too |
 | Secrets | SOPS with age; Argo CD decrypts with ksops |
 | Deploys | Argo CD, app of apps |
 
