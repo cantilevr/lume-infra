@@ -178,8 +178,9 @@ repo is public: Actions masks a secret in its logs, but prints a variable.
 ## The GitHub App
 
 `lume-bot`, a GitHub App of the `cantilevr` organisation, installed on every lume repo with contents,
-pull requests, workflows and deployments write, the last for Argo CD (see Deploys in GitHub): GitHub refuses a push that changes `.github/workflows/` without
-workflows, and landing fast-forwards branches that hold workflows. No branch is protected while the organisation is on GitHub's free plan,
+pull requests, workflows and deployments write. GitHub refuses a push that changes `.github/workflows/`
+without workflows, and landing fast-forwards branches that hold them; deployments is for Argo CD (see
+Deploys in GitHub). No branch is protected while the organisation is on GitHub's free plan,
 where private repositories can't have protection: CI runs on every pull request and you merge only
 when it passes. `lume-bot` pushes its commits straight to their branch.
 Every repo's CI has its client ID and key as `LUME_BOT_CLIENT_ID` and `LUME_BOT_PRIVATE_KEY`, and makes a
