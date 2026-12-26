@@ -90,8 +90,8 @@ Accounts and keys, before any task:
   push (Terraform can't set them with a service account); the Renovate app on the organisation.
 - `lume-bot` (see The GitHub App); `lume-backlog`'s Actions access set to "Accessible from
   repositories in the `cantilevr` organization", so its reusable workflow can be called.
-- A `read:packages` token, in the CI secrets of `lume-api`, `lume-console`, `lume-cli`, `lume-tokens`,
-  `lume-designs` and this repo, and in your `.npmrc`.
+- A `read:packages` token, in the organisation's secret `PACKAGES_READ_TOKEN` (see Credentials) and in
+  your `.npmrc`.
 
 Then, in order, as the tasks that need them come up:
 
@@ -176,7 +176,12 @@ them; `bootstrap/` creates `argocd`.
 
 ## Credentials
 
-The GitHub Actions secrets CI uses:
+The GitHub Actions secrets CI uses. The three that several repos use are saved once, in the `cantilevr`
+organisation: `LUME_BOT_CLIENT_ID` and `LUME_BOT_PRIVATE_KEY` for every repo, new ones included, and
+`PACKAGES_READ_TOKEN` for a chosen list, the repos whose workflows read it (`lume-api`, `lume-cellar`,
+`lume-cli`, `lume-console`, `lume-infra` and `lume-site`). A repo never holds a copy of one, since its
+copy would win over the organisation's. The rest are this repo's own. On GitHub's free plan the
+organisation's secrets reach public repos only.
 
 | Secret | For |
 |---|---|
@@ -203,8 +208,8 @@ without workflows, and landing fast-forwards branches that hold them; deployment
 Deploys in GitHub). No branch is protected while the organisation is on GitHub's free plan,
 where private repositories can't have protection: CI runs on every pull request and you merge only
 when it passes. `lume-bot` pushes its commits straight to their branch.
-Every repo's CI has its client ID and key as `LUME_BOT_CLIENT_ID` and `LUME_BOT_PRIVATE_KEY`, and makes a
-short-lived token from them. It authors:
+Every repo's CI has its client ID and key from the organisation's secrets `LUME_BOT_CLIENT_ID` and
+`LUME_BOT_PRIVATE_KEY` (see Credentials), and makes a short-lived token from them. It authors:
 
 | Commit | In |
 |---|---|
