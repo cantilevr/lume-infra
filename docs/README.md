@@ -133,7 +133,12 @@ them; `bootstrap/` creates `argocd`.
 
 ## Credentials
 
-The GitHub Actions secrets CI uses:
+The GitHub Actions secrets CI uses. The three that several repos use are saved once, in the `cantilevr`
+organisation: `LUME_BOT_CLIENT_ID` and `LUME_BOT_PRIVATE_KEY` for every repo, new ones included, and
+`PACKAGES_READ_TOKEN` for a chosen list, the repos whose workflows read it (`lume-api`, `lume-cellar`,
+`lume-cli`, `lume-console`, `lume-infra` and `lume-site`). A repo never holds a copy of one, since its
+copy would win over the organisation's. The rest are this repo's own. On GitHub's free plan the
+organisation's secrets reach public repos only.
 
 | Secret | For |
 |---|---|
@@ -158,8 +163,8 @@ pull requests and workflows write: GitHub refuses a push that changes `.github/w
 the last, and landing fast-forwards branches that hold workflows. No branch is protected while the organisation is on GitHub's free plan,
 where private repositories can't have protection: CI runs on every pull request and you merge only
 when it passes. `lume-bot` pushes its commits straight to their branch.
-Every repo's CI has its client ID and key as `LUME_BOT_CLIENT_ID` and `LUME_BOT_PRIVATE_KEY`, and makes a
-short-lived token from them. It authors:
+Every repo's CI has its client ID and key from the organisation's secrets `LUME_BOT_CLIENT_ID` and
+`LUME_BOT_PRIVATE_KEY` (see Credentials), and makes a short-lived token from them. It authors:
 
 | Commit | In |
 |---|---|
