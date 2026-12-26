@@ -67,8 +67,8 @@ Accounts and keys, before any task:
   push (Terraform can't set them with a service account); the Renovate app on the organisation.
 - `lume-bot` (see The GitHub App); `lume-backlog`'s Actions access set to "Accessible from
   repositories in the `cantilevr` organization", so its reusable workflow can be called.
-- A `read:packages` token, in the CI secrets of `lume-api`, `lume-console`, `lume-cli`, `lume-tokens`,
-  `lume-designs` and this repo, and in your `.npmrc`.
+- A `read:packages` token, in the organisation's secret `PACKAGES_READ_TOKEN` (see Credentials) and in
+  your `.npmrc`.
 
 Then, in order, as the tasks that need them come up:
 
