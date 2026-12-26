@@ -46,7 +46,8 @@ jobs:
         id: plan
         run: |
           set +e
-          terraform plan -no-color -lock-timeout=5m > plan.txt 2>&1
+          # Without the lock: a push cancels this job, and a cancelled plan would leave the state locked.
+          terraform plan -no-color -lock=false > plan.txt 2>&1
           echo "exitcode=$?" >> "$GITHUB_OUTPUT"
           cat plan.txt
       - uses: actions/create-github-app-token@v3

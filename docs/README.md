@@ -140,6 +140,10 @@ In the R2 bucket `lume-terraform-state`, in R2's EU jurisdiction (its S3 address
 keys are only in CI and on your machine, in `.env` (`.env.example` lists them). Terraform doesn't read
 that file: load it first, from the repo's root, with `set -a; . ./.env; set +a`.
 
+In CI, only the apply takes the lock. A pull request's plan runs with `-lock=false`: it only reads the state,
+and a push cancels it, which could leave the state locked for every plan and apply after it. A plan that
+runs during an apply can show an out-of-date result; the apply makes its own plan.
+
 ## Secrets
 
 | Secret | Made by | Reaches the cluster |
